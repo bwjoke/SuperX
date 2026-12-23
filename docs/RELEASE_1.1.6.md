@@ -1,6 +1,6 @@
 # SuperX 1.1.6 — Timeline return stability
 
-Published as [GitHub Stable/Latest v1.1.6](https://github.com/bwjoke/SuperX/releases/tag/v1.1.6) on October 31, 2026 at 03:44:31 Asia/Shanghai (`2026-10-30T19:44:31Z`), following the maintainer's approval. Chrome Web Store 1.1.6 has not been submitted; its last verified public version is 1.1.5. Existing tags and archives remain unchanged.
+Published as [GitHub Stable/Latest v1.1.6](https://github.com/bwjoke/SuperX/releases/tag/v1.1.6) on October 31, 2026 at 03:44:31 Asia/Shanghai (`2026-10-30T19:44:31Z`), following the maintainer's approval. At that point the verified Chrome Web Store version was 1.1.5. The [1.1.7 store verification](RELEASE_1.1.7.md) supersedes the earlier upload plan. Existing tags and archives remain unchanged.
 
 Accepted installation ZIP: `SuperX-1.1.6.zip`, SHA256 `81bc9a9c745c30e8e68e0ee8923e48e8c85b2e6a10ab32ca651cefc9df70ca9e`. Use these same bytes for GitHub and the Chrome Web Store. Independent in-memory rebuilding confirmed all 52 packaged files match the accepted archive.
 
@@ -11,7 +11,7 @@ Accepted installation ZIP: `SuperX-1.1.6.zip`, SHA256 `81bc9a9c745c30e8e68e0ee89
 - All seven workflow attachments match the local release bundle byte for byte. The exported source passed 1,354 checks; rebuilding it produced identical installation and source archives.
 - Anonymous public downloads of the installation ZIP, `SuperX.zip` alias and source ZIP match the verified bundle. Source ZIP SHA256: `43ba36c5ee321d4e76d1c934ce6eed3c617ea1f3c649256ad9454b0223e962c2`.
 - The previous 1.1.5 release retains the same seven asset IDs, sizes, digests and update timestamps. No earlier release was overwritten.
-- Upload `artifacts/release-1.1.6/SuperX-1.1.6.zip` to the Chrome Web Store; do not upload the source archive. Store review/publication and any later Google-package comparison remain pending.
+- The original store upload plan is archived. See [release channels](RELEASE_CHANNELS.md) for the current store version.
 
 The tagged source archive records the pre-publication status. This post-publication record is maintained on `main`; neither the tag nor its attachments are replaced to update documentation.
 

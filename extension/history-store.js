@@ -23,7 +23,117 @@
   }
   function cleanPost(value){
     const identity=postIdentity(value);if(!identity)return null;
-    return {...identity,text:text(value.text,12000),author:text(value.author,200),language:text(value.language,30),hasMedia:value.hasMedia===true};
+    const presentation=cleanPresentation(value.presentation);
+    return {...identity,text:text(value.text,12000),author:text(value.author,200),language:text(value.language,30),hasMedia:value.hasMedia===true||Boolean(presentation?.media.length||presentation?.quotedPost?.media.length),...(presentation?{presentation}:{})};
+  }
+  function imageUrl(value,avatar=false){
+    if(typeof value!=='string'||value.length>4000)return '';
+    try{
+      const url=new URL(value);
+      const path=avatar?/^\/profile_images\/[A-Za-z0-9_./-]+$/:/^\/(?:media|(?:ext_tw_|amplify_|tweet_)?video_thumb)\/[A-Za-z0-9_./-]+$/;
+      if(url.protocol!=='https:'||url.hostname!=='pbs.twimg.com'||url.port||url.username||url.password||!path.test(url.pathname)||url.pathname.includes('..'))return '';
+      // X's extensionless images and covers require their rendition parameters.
+      // Keep those parameters while dropping unrelated URL data.
+      const format=url.searchParams.get('format'),name=url.searchParams.get('name');
+      url.search='';url.hash='';
+      if(/^(?:jpe?g|png|webp|gif|avif)$/i.test(format||''))url.searchParams.set('format',format);
+      if(/^(?:orig|small|medium|large|thumb|tiny|\d+x\d+)$/i.test(name||''))url.searchParams.set('name',name);
+      return url.href;
+    }catch{return '';}
+  }
+  function username(value){return typeof value==='string'&&/^@?[A-Za-z0-9_]{1,15}$/.test(value)?value.replace(/^@/,''):'';}
+  function postedAt(value){
+    if(typeof value!=='string'||value.length>40)return '';
+    const parsed=Date.parse(value);return Number.isFinite(parsed)&&parsed>=0?new Date(parsed).toISOString():'';
+  }
+  function cleanMedia(value){
+    const media=[],seen=new Set();
+    for(const item of (Array.isArray(value)?value:[]).slice(0,12)){
+      const previewUrl=imageUrl(item?.previewUrl);if(!previewUrl)continue;
+      const identity=new URL(previewUrl).pathname;if(seen.has(identity))continue;seen.add(identity);
+      const next={type:item.type==='video'?'video':'image',previewUrl,alt:text(item.alt,1000)};
+      for(const field of ['width','height'])if(Number.isFinite(item[field])&&item[field]>0&&item[field]<=50000)next[field]=Math.round(item[field]);
+      if(next.type==='video'&&Number.isFinite(item.durationSeconds)&&item.durationSeconds>0&&item.durationSeconds<=86400)next.durationSeconds=item.durationSeconds;
+      media.push(next);if(media.length===4)break;
+    }
+    return media;
+  }
+  function cleanIdentity(value){
+    return {displayName:text(value?.displayName,200),username:username(value?.username),avatarUrl:imageUrl(value?.avatarUrl,true),postedAt:postedAt(value?.postedAt)};
+  }
+  function cleanPresentation(value){
+    if(!value||typeof value!=='object'||Array.isArray(value))return undefined;
+    const result={version:1,...cleanIdentity(value),textTruncated:value.textTruncated===true,media:cleanMedia(value.media)};
+    if(value.quotedPost&&typeof value.quotedPost==='object'){
+      const quote=value.quotedPost,identity=postIdentity(quote);
+      const clean={...(identity||{}),...cleanIdentity(quote),text:text(quote.text,12000),textTruncated:quote.textTruncated===true,media:cleanMedia(quote.media)};
+      if(clean.text||clean.media.length||identity)result.quotedPost=clean;
+    }
+    const reposter={displayName:text(value.repostedBy?.displayName,200),username:username(value.repostedBy?.username)};
+    if(reposter.displayName||reposter.username)result.repostedBy=reposter;
+    return result;
+  }
+  function mergeMedia(previous=[],next=[]){
+    const media=new Map(previous.map(item=>[new URL(item.previewUrl).pathname,item]));
+    for(const item of next){
+      const key=new URL(item.previewUrl).pathname,old=media.get(key);
+      if(!old){media.set(key,item);continue;}
+      const sameUrl=old.previewUrl===item.previewUrl;
+      const oldArea=old.width&&old.height?old.width*old.height:0,nextArea=item.width&&item.height?item.width*item.height:0;
+      const oldRank=mediaRenditionRank(old.previewUrl),nextRank=mediaRenditionRank(item.previewUrl);
+      const useNext=sameUrl||(oldArea&&nextArea?nextArea>=oldArea:nextRank!==oldRank?nextRank>oldRank:nextArea>0||!oldArea);
+      // Width and height describe one exact rendition. They must not move to
+      // another URL when a smaller or still-unloaded preview arrives later.
+      const merged=sameUrl?{...old,...item}:{...(useNext?item:old)};
+      merged.alt=item.alt||old.alt;
+      if(old.type==='video'||item.type==='video')merged.type='video';
+      if(item.durationSeconds||old.durationSeconds)merged.durationSeconds=item.durationSeconds||old.durationSeconds;
+      media.set(key,merged);
+    }
+    return [...media.values()].slice(0,4);
+  }
+  function mediaRenditionRank(value){
+    const name=new URL(value).searchParams.get('name')?.toLowerCase();
+    if(name==='orig')return Infinity;
+    const sizes={tiny:1,thumb:2,small:3,medium:4,large:5};
+    if(Object.hasOwn(sizes,name))return sizes[name];
+    const dimensions=name?.match(/^(\d+)x(\d+)$/);
+    if(dimensions){const edge=Math.max(Number(dimensions[1]),Number(dimensions[2]));return edge<=150?2:edge<=680?3:edge<=1200?4:5;}
+    return 0;
+  }
+  function mergeIdentity(previous,next){
+    const result={...previous,...next};
+    for(const field of ['displayName','username','avatarUrl','postedAt'])if(!next[field]&&previous[field])result[field]=previous[field];
+    return result;
+  }
+  function mergePresentation(previous,next){
+    if(!previous)return next;if(!next)return previous;
+    const result={...mergeIdentity(previous,next),media:mergeMedia(previous.media,next.media)};
+    if(!next.quotedPost)result.quotedPost=previous.quotedPost;
+    else if(sameQuote(previous.quotedPost,next.quotedPost)){
+      const old=previous.quotedPost,quote=next.quotedPost;
+      result.quotedPost={...mergeIdentity(old,quote),media:mergeMedia(old.media,quote.media)};
+      if(!quote.text||quote.textTruncated&&!old.textTruncated&&old.text.length>quote.text.length){result.quotedPost.text=old.text;result.quotedPost.textTruncated=old.textTruncated;}
+    }
+    if(!next.repostedBy&&previous.repostedBy)result.repostedBy=previous.repostedBy;
+    return result;
+  }
+  function sameQuote(previous,next){
+    if(!previous||!next)return false;
+    if(previous.id&&next.id)return previous.id===next.id;
+    if(previous.url&&next.url)return previous.url===next.url;
+    return !previous.id&&!next.id&&!previous.url&&!next.url&&Boolean(previous.username&&previous.text)&&
+      previous.username===next.username&&previous.text===next.text;
+  }
+  function mergePost(previous,next){
+    const result={...previous,...next,presentation:mergePresentation(previous.presentation,next.presentation)};
+    for(const field of ['text','author','language'])if(!next[field]&&previous[field])result[field]=previous[field];
+    if(next.presentation?.textTruncated&&!previous.presentation?.textTruncated&&previous.language===next.language&&previous.text.length>next.text.length){
+      result.text=previous.text;result.presentation={...result.presentation,textTruncated:false};
+    }
+    result.hasMedia=previous.hasMedia||next.hasMedia;
+    if(!result.presentation)delete result.presentation;
+    return result;
   }
   function usage(value){
     const result={};if(!value||typeof value!=='object')return result;
@@ -136,7 +246,7 @@
         for(const value of (Array.isArray(posts)?posts:[]).slice(0,30)){
           const post=cleanPost(value);if(!post||seen.has(post.id))continue;seen.add(post.id);
           const index=state.entries.findIndex(entry=>entry.id===post.id),current=state.entries[index];
-          if(current)state.entries[index]={...current,...post,lastViewedAt:moment,visits:Math.min(current.visits+1,1_000_000)};
+          if(current)state.entries[index]={...mergePost(current,post),lastViewedAt:moment,visits:Math.min(current.visits+1,1_000_000)};
           else state.entries.push({...post,recordId:recordId(),firstViewedAt:moment,lastViewedAt:moment,visits:1});
         }
       });},
@@ -164,5 +274,5 @@
     };
     return store;
   }
-  return {create,LIMITS,STORAGE_KEY,ENABLED_KEY,normalizedEntries};
+  return {create,LIMITS,STORAGE_KEY,ENABLED_KEY,normalizedEntries,cleanPost,cleanPresentation};
 });

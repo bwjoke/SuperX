@@ -52,6 +52,103 @@ test('history records every visible post before paid analysis and needs no avail
   page.tick(60000);page.tick();assert.equal(page.port.sent.filter(message=>message.type==='HISTORY_VISIT').length,1,'Stationary posts do not continuously refresh their 24 hour retention');
 });
 
+test('history captures original media URLs, quote ownership and repost attribution independently of analysis',()=>{
+  const page=fixture({postCount:1}),article=page.articles[0],make=tag=>page.document.createElement(tag);
+  article.postData={...article.postData,author:'Visible author @test',username:'test',timestamp:'2026-10-20T10:00:00Z',images:[{url:'https://pbs.twimg.com/media/Main?format=jpg'}],quotedContext:[{id:'999',url:'https://x.com/quoted/status/999',text:'Quoted text',author:'Quoted author @quoted',username:'quoted',images:[{url:'https://pbs.twimg.com/media/Quote?format=png'}]}]};
+  const avatarLink=make('a');avatarLink.setAttribute('href','/test');const avatar=make('img');avatar.setAttribute('src','https://pbs.twimg.com/profile_images/123/avatar.jpg');avatarLink.append(avatar);article.append(avatarLink);
+  const main=make('img');main.setAttribute('src','https://pbs.twimg.com/media/Main?format=jpg&name=small');article.append(main);
+  const quote=make('div');quote.setAttribute('data-testid','quoteTweet');quote.setAttribute('data-href','https://x.com/quoted/status/999');const quoteImage=make('img');quoteImage.setAttribute('src','https://pbs.twimg.com/media/Quote?format=png&name=large');quote.append(quoteImage);article.append(quote);
+  const social=make('div');social.setAttribute('data-testid','socialContext');const reposter=make('a');reposter.setAttribute('href','/reposter');reposter.textContent='A reader';social.append(reposter);social.append(page.document.createTextNode(' reposted'));article.append(social);
+  page.port.onMessage.emit({type:'CONFIG',settings:core.DEFAULT_SETTINGS,ready:false,historyEnabled:true,historyEpoch:0});page.flush();page.intersect();page.tick();
+  const captured=page.port.sent.find(message=>message.type==='HISTORY_VISIT').posts[0].presentation;
+  assert.equal(captured.displayName,'Visible author');assert.equal(captured.avatarUrl,'https://pbs.twimg.com/profile_images/123/avatar.jpg');assert.equal(captured.postedAt,'2026-10-20T10:00:00Z');
+  assert.deepEqual(Array.from(captured.media,item=>item.previewUrl),['https://pbs.twimg.com/media/Main?format=jpg&name=small']);
+  assert.equal(captured.quotedPost.media[0].previewUrl,'https://pbs.twimg.com/media/Quote?format=png&name=large');assert.equal(captured.repostedBy.username,'reposter');
+  assert.equal(page.port.sent.some(message=>message.type==='ANALYZE'),false);
+});
+
+function nativeHistoryAvatar(page,parent,username,url) {
+  const container=page.document.createElement('div');container.setAttribute('data-testid','UserAvatar-Container-'+username);
+  const link=page.document.createElement('a');link.setAttribute('href','/'+username);link.setAttribute('role','link');link.setAttribute('aria-hidden','true');link.setAttribute('tabindex','-1');
+  const frame=page.document.createElement('div'),background=page.document.createElement('div'),image=page.document.createElement('img');
+  background.computed={backgroundImage:`url("${url}")`};image.setAttribute('src',url);image.currentSrc=url;image.computed={opacity:'0'};
+  frame.append(background,image);link.append(frame);container.append(link);parent.append(container);
+  return {container,link,background,image};
+}
+
+for(const modern of [false,true])test(`history captures the ${modern?'modern':'legacy'} native avatar rendered behind a transparent accessibility image`,()=>{
+  const page=fixture({postCount:1,modern}),article=page.articles[0],url='https://pbs.twimg.com/profile_images/123/native_normal.jpg';
+  article.postData={...article.postData,author:'Native Author @test',username:'test'};
+  nativeHistoryAvatar(page,article,'test',url);
+  page.port.onMessage.emit({type:'CONFIG',settings:core.DEFAULT_SETTINGS,ready:false,historyEnabled:true,historyEpoch:0});page.flush();page.intersect();page.tick();
+  const visit=page.port.sent.find(message=>message.type==='HISTORY_VISIT');assert.ok(visit);
+  assert.equal(visit.posts[0].presentation.avatarUrl,url);
+  assert.equal(page.port.sent.some(message=>message.type==='ANALYZE'),false);
+});
+
+test('history captures a background-only avatar within its matching native profile link',()=>{
+  const page=fixture({postCount:1}),article=page.articles[0],url='https://pbs.twimg.com/profile_images/123/background_normal.jpg';
+  article.postData={...article.postData,author:'Native Author @test',username:'test'};
+  const avatar=nativeHistoryAvatar(page,article,'test',url);avatar.image.remove();
+  page.configure();
+  const captured=page.port.sent.find(message=>message.type==='HISTORY_VISIT').posts[0].presentation;
+  assert.equal(captured.avatarUrl,url);
+});
+
+test('a hidden stale image inside the profile link cannot override its current visible avatar background',()=>{
+  const page=fixture({postCount:1}),article=page.articles[0],url='https://pbs.twimg.com/profile_images/123/current_background_normal.jpg';
+  article.postData={...article.postData,author:'Native Author @test',username:'test'};
+  const avatar=nativeHistoryAvatar(page,article,'test',url);avatar.image.remove();
+  const stale=page.document.createElement('img');stale.setAttribute('src','https://pbs.twimg.com/profile_images/456/stale_normal.jpg');stale.hidden=true;avatar.link.prepend(stale);
+  page.configure();
+  const captured=page.port.sent.find(message=>message.type==='HISTORY_VISIT').posts[0].presentation;
+  assert.equal(captured.avatarUrl,url);
+});
+
+test('history keeps native main and quoted avatars with their matching authors',()=>{
+  const page=fixture({postCount:1}),article=page.articles[0],mainURL='https://pbs.twimg.com/profile_images/123/main_normal.jpg',quoteURL='https://pbs.twimg.com/profile_images/456/quoted_normal.jpg';
+  article.postData={...article.postData,author:'Main @test',username:'test',quotedContext:[{id:'999',url:'https://x.com/quoted/status/999',author:'Quoted @quoted',username:'quoted',text:'Quoted text'}]};
+  const quote=page.document.createElement('div');quote.setAttribute('data-testid','quoteTweet');quote.setAttribute('data-href','https://x.com/quoted/status/999');
+  nativeHistoryAvatar(page,quote,'quoted',quoteURL);article.append(quote);
+  nativeHistoryAvatar(page,article,'test',mainURL);
+  page.configure();
+  const captured=page.port.sent.find(message=>message.type==='HISTORY_VISIT').posts[0].presentation;
+  assert.equal(captured.avatarUrl,mainURL);assert.equal(captured.quotedPost.avatarUrl,quoteURL);
+});
+
+for(const hiddenKind of ['hidden','display','opacity','aria-hidden'])test(`history ignores a ${hiddenKind} retained avatar branch before the visible author avatar`,()=>{
+  const page=fixture({postCount:1}),article=page.articles[0],retained=page.document.createElement('div'),url='https://pbs.twimg.com/profile_images/123/current_normal.jpg';
+  article.postData={...article.postData,author:'Current @test',username:'test'};
+  if(hiddenKind==='hidden')retained.hidden=true;
+  if(hiddenKind==='display')retained.computed={display:'none'};
+  if(hiddenKind==='opacity')retained.computed={opacity:'0'};
+  if(hiddenKind==='aria-hidden')retained.setAttribute('aria-hidden','true');
+  nativeHistoryAvatar(page,retained,'test','https://pbs.twimg.com/profile_images/456/retained_normal.jpg');article.append(retained);
+  nativeHistoryAvatar(page,article,'test',url);
+  page.configure();
+  const captured=page.port.sent.find(message=>message.type==='HISTORY_VISIT').posts[0].presentation;
+  assert.equal(captured.avatarUrl,url);
+});
+
+test('history refreshes later media snapshots without issuing a new model request',()=>{
+  const page=fixture({postCount:1}),article=page.articles[0],image=page.document.createElement('img');
+  image.setAttribute('src','https://pbs.twimg.com/media/Main?format=jpg&name=small');article.append(image);page.configure();
+  image.setAttribute('src','https://pbs.twimg.com/media/Main?format=jpg&name=large');page.mutate();page.intersect();page.tick();
+  const visits=page.port.sent.filter(message=>message.type==='HISTORY_VISIT');assert.equal(visits.length,2);assert.equal(visits[1].posts[0].presentation.media[0].previewUrl,'https://pbs.twimg.com/media/Main?format=jpg&name=large');
+  assert.equal(page.port.sent.filter(message=>message.type==='ANALYZE').length,1);
+});
+
+test('legacy role-link quote media stays with its own history card',()=>{
+  const page=fixture({postCount:1}),article=page.articles[0];
+  article.postData.quotedContext=[{id:'999',url:'https://x.com/quoted/status/999',text:'Quoted text',author:'Quoted author',images:[{url:'https://pbs.twimg.com/media/Quote?format=png'}]}];
+  const main=page.document.createElement('img');main.setAttribute('src','https://pbs.twimg.com/media/Main?format=jpg&name=small');article.append(main);
+  const quote=page.document.createElement('div');quote.setAttribute('role','link');const link=page.document.createElement('a');link.setAttribute('href','https://x.com/quoted/status/999');quote.append(link);
+  const image=page.document.createElement('img');image.setAttribute('src','https://pbs.twimg.com/media/Quote?format=png&name=large');quote.append(image);article.append(quote);
+  page.configure();const captured=page.port.sent.find(message=>message.type==='HISTORY_VISIT').posts[0].presentation;
+  assert.deepEqual(Array.from(captured.media,item=>item.previewUrl),['https://pbs.twimg.com/media/Main?format=jpg&name=small']);
+  assert.equal(captured.quotedPost.media[0].previewUrl,'https://pbs.twimg.com/media/Quote?format=png&name=large');
+});
+
 test('history records when the rail is collapsed and a later re-entry creates another visit',()=>{
   const page=fixture({postCount:1});
   page.port.onMessage.emit({type:'CONFIG',settings:core.DEFAULT_SETTINGS,ready:false,collapsed:true,historyEnabled:true,historyEpoch:0});
@@ -193,6 +290,7 @@ function fixture({postCount=2,connectError=null,historyAck=true,cacheLookup='mis
   function descendants(node) { return node.children.flatMap(child => [child, ...descendants(child)]); }
   function matches(node, selector) {
     if(selector.includes(','))return selector.split(',').some(part=>matches(node,part.trim()));
+    if(selector==='*')return true;
     if (selector === 'article[data-testid="tweet"]') return node.tagName === 'ARTICLE' && node.getAttribute('data-testid') === 'tweet';
     const testId = selector.match(/^\[data-testid=["']([^"']+)["']\]$/)?.[1];
     if (testId) return node.getAttribute('data-testid') === testId;
@@ -4033,6 +4131,92 @@ test('hidden legacy Grok controls fall back to the visible More control',()=>{
   assert.equal(host.style.getPropertyValue('--sp-size'),caret.rect.height+'px');
 });
 
+// X can render the old main-post header and the new reply footer on the same page.
+function moveGrokToFooter(page,index=0,{translated=false}={}) {
+  const article=page.articles[index],modern=Boolean(page.modernShells[index]);
+  const grok=article.querySelector('button'),more=grok.nextElementSibling,group=grok.parentElement,header=group.parentElement;
+  const node=tag=>page.document.createElement(tag),top=article.rect.top+12,body=header.nextElementSibling;
+  const box=(element,left,y,width,height)=>{
+    element.original=true;element.rect={top:y,left,width,height,right:left+width,bottom:y+height};
+  };
+  header.className='flex';header.computed={display:'flex',flexDirection:'row',alignItems:'flow-start',justifyContent:'space-between',columnGap:'8px'};
+  group.computed={display:'flex',flexDirection:'row',alignItems:'center',columnGap:'4px'};
+  more.computed={marginTop:'-8px',marginBottom:'-8px',color:'rgb(77, 77, 77)'};
+  box(header,334,top,520,20);box(group,822,top,32,16);box(more,822,top-8,32,32);
+  if(modern){
+    page.modernShells[index].setAttribute('role','article');article.setAttribute('role','none');
+    body.className='whitespace-pre-wrap';body.setAttribute('dir','auto');
+    if(!translated)body.setAttribute('lang','zh');
+    more.setAttribute('data-slot','xds-menu-trigger');more.setAttribute('aria-label','更多');
+    const svg=node('svg'),use=node('use');svg.setAttribute('aria-hidden','true');use.setAttribute('href','#icon-more-dots-hor');
+    svg.append(use);more.append(svg);box(svg,830,top,16,16);
+    grok.removeAttribute('data-slot');grok.setAttribute('aria-label','解释这个帖子');
+    grok.querySelector('svg').setAttribute('aria-hidden','true');
+  }else body.setAttribute('data-testid','tweetText');
+  const column=node('div'),content=node('div');
+  column.className=content.className='flex flex-col';
+  content.append(header,body);column.append(content);article.append(column);
+  if(translated){
+    const translation=node('div'),badge=node('span'),icon=node('svg');
+    translation.className='flex';translation.computed={display:'flex',flexDirection:'row'};
+    icon.setAttribute('data-icon','icon-logo-grok');icon.setAttribute('aria-hidden','true');
+    badge.append(icon);translation.append(badge,'翻译自 英语');box(badge,334,top+24,16,16);box(icon,334,top+24,16,16);
+    content.insertBefore(translation,body);
+  }
+  const footer=node('div'),reply=node('div'),actions=node('div'),bookmark=node('button');
+  footer.setAttribute('role','group');reply.setAttribute('data-engagement-action','reply');bookmark.setAttribute('data-engagement-action','bookmark');
+  for(const row of [footer,actions]){row.className='flex';row.computed={display:'flex',flexDirection:'row',alignItems:'center'};}
+  actions.append(grok,bookmark);footer.append(reply,actions);column.append(footer);
+  box(grok,746,article.rect.bottom-28,36,36);box(grok.querySelector('svg'),755,article.rect.bottom-19,18.75,18.75);
+  return {header,more,footer};
+}
+
+for(const [kind,modern,translated] of [['modern',true,false],['translated',true,true],['legacy',false,false]]){
+  test(`${kind} posts with Grok in the footer keep a single check beside the header More menu`,()=>{
+    const page=triggerFixture({postHover:false},{postCount:1,modern}),article=page.articles[0];
+    const {header,more,footer}=moveGrokToFooter(page,0,{translated});
+    page.mutate();page.mutate();
+    const host=header.querySelector('superx-post-check');
+    assert.ok(host?.nextElementSibling?.contains(more),'SuperX must precede the header menu or its compact wrapper');
+    assert.equal(article.querySelectorAll('superx-post-check').length,1);
+    assert.equal(footer.querySelector('superx-post-check'),null);
+    assert.equal(host.style.getPropertyValue('--sp-size'),more.rect.height+'px');
+    if(modern)assert.equal(host.style.getPropertyValue('--sp-icon'),'16px');
+    more.remove();page.mutate();
+    assert.equal(article.querySelector('superx-post-check'),null,'no fallback into translation or engagement rows');
+    assert.equal(page.port.sent.some(message=>message.type==='ANALYZE'),false);
+  });
+}
+
+test('detail main post keeps header Grok while a reply with footer Grok checks only the reply',()=>{
+  const page=triggerFixture({detailMain:false,detailReplies:false},{modern:true,postCount:2,path:'/test/status/100'});
+  const main=page.articles[0],grok=main.querySelector('button');
+  const {header}=moveGrokToFooter(page,1);page.mutate();
+  assert.equal(main.querySelector('superx-post-check')?.nextElementSibling,grok);
+  assert.ok(header.querySelector('superx-post-check'));
+  page.checks()[1].emit('click',{isTrusted:true});
+  assert.deepEqual(page.port.sent.filter(message=>message.type==='ANALYZE').map(message=>message.post.id),['101']);
+});
+
+test('switching the native reference inside the same action group cancels a pending hover',()=>{
+  for(const rescan of [false,true]){
+    const page=triggerFixture({postHover:false,buttonHoverMs:1000},{modern:true,postCount:1});
+    const article=page.articles[0],grok=article.querySelector('button'),group=grok.parentElement;
+    group.parentElement.computed={display:'flex',flexDirection:'row'};
+    grok.nextElementSibling.setAttribute('data-testid','caret');page.mutate();
+    const host=article.querySelector('superx-post-check');
+    assert.equal(host.nextElementSibling,group);
+    page.enter(0);page.elapse(400);
+    grok.setAttribute('hidden','');grok.computed={display:'none'};
+    if(rescan)page.mutate();
+    page.elapse(600);
+    assert.equal(page.port.sent.some(message=>['ANALYZE','COMPLETE_TRIGGER_GUIDE'].includes(message.type)),false);
+    page.mutate();assert.equal(host.nextElementSibling,group);
+    page.enter(0);page.elapse(1000);
+    assert.deepEqual(page.port.sent.filter(message=>message.type==='ANALYZE').map(message=>message.triggerKind),['button-hover']);
+  }
+});
+
 test('post controls keep compact native action groups intact and mount beside them',()=>{
   for(const modern of [false,true])for(const reversed of [false,true]){
     const page=triggerFixture({postHover:false,buttonHover:false},{postCount:1,modern}),article=page.articles[0];
@@ -4210,6 +4394,36 @@ test('button hover waits continuously, resets after leaving or scrolling, and ig
   button.emit('pointermove',{isTrusted:true,pointerType:'mouse'});page.elapse(999);
   assert.equal(page.port.sent.filter(m=>m.type==='ANALYZE').length,0);
   page.elapse(1);assert.equal(page.port.sent.find(m=>m.type==='ANALYZE').triggerKind,'button-hover');
+});
+
+test('a detached or removed post header cannot finish a pending button hover',()=>{
+  for(const rescan of [false,true]){
+    const page=triggerFixture({postHover:false,buttonHoverMs:1000},{modern:true,postCount:1});
+    page.enter(0);page.elapse(400);
+    page.articles[0].querySelector('.x-middot-group').parentElement.remove();
+    if(rescan)page.mutate();
+    page.elapse(600);
+    assert.equal(page.port.sent.some(message=>['ANALYZE','COMPLETE_TRIGGER_GUIDE'].includes(message.type)),false,
+      rescan?'after the header was removed':'before the next DOM scan');
+  }
+});
+
+test('remounting a check cancels its hover but preserves independent post dwell',()=>{
+  for(const postHover of [false,true]){
+    const page=triggerFixture({postHover,postHoverMs:1500,buttonHoverMs:1000},{postCount:1});
+    const article=page.articles[0],group=article.querySelector('[data-testid="grok"]').parentElement;
+    if(postHover)page.enter(0,'post');
+    page.enter(0);page.elapse(400);
+    const replacement=page.document.createElement('div');replacement.computed=group.computed;
+    group.parentElement.append(replacement);replacement.append(...group.querySelectorAll('button'));group.remove();page.mutate();
+    assert.ok(replacement.querySelector('superx-post-check'));
+    page.elapse(600);
+    assert.equal(page.port.sent.some(message=>message.type==='ANALYZE'),false);
+    if(!postHover)page.enter(0);
+    page.elapse(postHover?500:1000);
+    assert.deepEqual(page.port.sent.filter(message=>message.type==='ANALYZE').map(message=>message.triggerKind),
+      [postHover?'post-hover':'button-hover']);
+  }
 });
 
 test('hover countdown follows the original deadline without restarting on pointer moves or renders',()=>{

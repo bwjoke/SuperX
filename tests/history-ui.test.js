@@ -32,6 +32,11 @@ class Node {
   replaceChildren(...nodes) {this.childNodes = [];this.value = '';this.append(...nodes);}
   setAttribute(name,value) {this.attributes.set(name,String(value));}
   getAttribute(name) {return this.attributes.get(name) ?? null;}
+  removeAttribute(name) {this.attributes.delete(name);}
+  set src(value) {this.setAttribute('src',value);}
+  get src() {return this.getAttribute('src');}
+  showModal() {this.open = true;}
+  close() {this.open = false;this.trigger('close');}
   matches(selector) {return selector.split(',').some(part => {const match = part.trim().match(/^(?:([\w-]+))?(?:\[([\w-]+)(?:="([^"]*)")?\])?$/);return match && (!match[1] || this.tagName === match[1].toUpperCase()) && (!match[2] || this.attributes.has(match[2]) && (match[3] === undefined || this.getAttribute(match[2]) === match[3]));});}
   querySelectorAll(selector) {return descendants(this).filter(node => node.nodeType === 1 && node.matches(selector));}
   addEventListener(type,listener) {const list = this.events.get(type) || [];list.push(listener);this.events.set(type,list);}
@@ -61,7 +66,8 @@ function fixture({entries = [post()],send,locale = 'en',interfaceLanguage = 'aut
   };
   document.documentElement = document.createElement('html');document.body = document.createElement('body');document.documentElement.append(document.body);
   const tags = {'history-search':'input','history-enabled':'input','history-status':'p','history-count':'p','history-empty':'div','empty-title':'h2','empty-help':'p','history-list':'section','clear-confirmation':'section','history-more':'div'};
-  for (const id of ['clear-history','history-status','history-enabled','refresh-history','history-search','history-count','history-empty','empty-title','empty-help','history-list','clear-confirmation','confirm-clear','cancel-clear','history-more','more-history']) {
+  for (const id of ['clear-history','history-status','history-enabled','refresh-history','history-search','history-count','history-empty','empty-title','empty-help','history-list','clear-confirmation','confirm-clear','cancel-clear','history-more','more-history',
+    'history-image-dialog','history-image-preview','history-image-label','history-image-position','history-image-failed','history-image-close','history-image-previous','history-image-next']) {
     const element = document.createElement(tags[id] || 'button');element.id = id;element.setAttribute('id',id);element.value = '';ids.set(id,element);document.body.append(element);
   }
   ids.get('clear-confirmation').hidden = true;
@@ -318,4 +324,61 @@ test('closed answers release rendered nodes and reopen safely on demand',async (
 
 test('invalid usage and boundary metadata cannot break rendering a saved answer',async () => {
   const page = fixture({entries:[post('1',{analysis:{text:'**Available answer**',verificationStart:1n,usage:{total_tokens:1n,input_tokens:-1,output_tokens:Infinity},sources:[]}})]});await page.controller.start();await page.openFirstAnswer();assert.equal(nodes(page.$('history-list'),'strong')[0].textContent,'Available answer');assert.equal(page.$('history-status').dataset.state,'success');
+});
+
+const withClass = (node,name) => descendants(node).filter(child => (child.className || '').split(' ').includes(name));
+const media = (name,extra = {}) => ({type:'image',previewUrl:`https://pbs.twimg.com/media/${name}?format=jpg&name=small`,alt:name,...extra});
+const presentation = (extra = {}) => ({version:1,displayName:'真实昵称',username:'test',avatarUrl:'https://pbs.twimg.com/profile_images/123/avatar.jpg',postedAt:'2026-10-06T10:00:00.000Z',media:[],...extra});
+
+test('history renders bounded image/video previews and independent quote and repost identities',async () => {
+  const page = fixture({entries:[post('1',{presentation:presentation({media:[media('photo'),media('clip',{type:'video',durationSeconds:92})],
+    repostedBy:{displayName:'分享者',username:'sharing'},quotedPost:{id:'2',url:'https://x.com/quoted/status/2',displayName:'引用作者',username:'quoted',text:'引用里的实际内容',media:[media('quoted-photo')]}})})]});
+  await page.controller.start();
+  const list = page.$('history-list');
+  assert.match(list.textContent,/真实昵称@test/);assert.match(list.textContent,/分享者 reposted/);assert.match(list.textContent,/引用作者@quoted/);
+  assert.equal(withClass(list,'entry-media').length,2);assert.equal(withClass(list,'entry-media-item').length,3);
+  assert.equal(withClass(list,'entry-media-duration')[0].textContent,'1:32');
+  for (const image of nodes(list,'img')) {assert.equal(image.referrerPolicy,'no-referrer');assert.equal(image.loading,'lazy');}
+  const video = withClass(list,'entry-media-item').find(item => item.dataset.kind === 'video');assert.equal(video.href,'https://x.com/test/status/1');
+  const quoteLink = withClass(list,'entry-quote-header')[0];assert.equal(quoteLink.href,'https://x.com/quoted/status/2');
+});
+
+test('history searches actual post text, quotes, reposters, media descriptions and saved answers',async () => {
+  const page = fixture({entries:[post('1',{text:'一本手账与太空漫步',analysis:{text:'已经保存的证据'},presentation:presentation({
+    media:[media('table',{alt:'玻璃杯'})],repostedBy:{displayName:'转帖人',username:'forwarder'},quotedPost:{text:'引用的工具',displayName:'引用作者',media:[]}})})]});
+  await page.controller.start();const calls = page.calls.length;
+  for (const query of ['手账','太空','真实昵称','引用的工具','引用作者','forwarder','玻璃杯','已经保存的证据','ＴＥＳＴ']) {
+    page.$('history-search').value = query;await page.$('history-search').trigger('input');assert.equal(page.articles().length,1,query);
+  }
+  page.$('history-search').value = '不存在的关键词';await page.$('history-search').trigger('input');assert.equal(page.articles().length,0);
+  page.$('history-search').value = '';await page.$('history-search').trigger('input');assert.equal(page.articles().length,1);assert.equal(page.calls.length,calls);
+});
+
+test('unsafe media stays inert and failed image loading leaves the post and original link readable',async () => {
+  const page = fixture({entries:[post('1',{presentation:presentation({avatarUrl:'https://tracker.test/avatar',media:[media('valid'),media('bad',{previewUrl:'https://tracker.test/pixel'})]})})]});
+  await page.controller.start();assert.equal(nodes(page.$('history-list'),'img').length,1);
+  const image = nodes(page.$('history-list'),'img')[0];await image.trigger('error');assert.equal(image.hidden,true);
+  assert.match(page.$('history-list').textContent,/Image unavailable/);assert.match(page.$('history-list').textContent,/Visible post text/);
+  assert.ok(nodes(page.$('history-list'),'a').some(link => link.href === 'https://x.com/test/status/1'));
+});
+
+test('image viewing stays within its own post, supports keyboard navigation and closes on deletion',async () => {
+  const page = fixture({entries:[post('1',{presentation:presentation({media:[media('first'),media('second')],quotedPost:{text:'quote',media:[media('quote')]}})})]});
+  await page.controller.start();const calls = page.calls.length;
+  await withClass(page.$('history-list'),'entry-media-item')[0].trigger('click');assert.equal(page.$('history-image-dialog').open,true);assert.match(page.$('history-image-preview').src,/first/);
+  await page.$('history-image-next').trigger('click');assert.match(page.$('history-image-preview').src,/second/);assert.equal(page.$('history-image-position').textContent,'2 / 2');assert.equal(page.$('history-image-next').disabled,true);
+  await page.$('history-image-dialog').trigger('keydown',{key:'ArrowLeft',preventDefault(){}});assert.match(page.$('history-image-preview').src,/first/);
+  await page.$('history-image-close').trigger('click');assert.equal(page.$('history-image-dialog').open,false);assert.equal(page.$('history-image-preview').src,null);
+  await withClass(page.$('history-list'),'entry-media-item')[2].trigger('click');assert.equal(page.$('history-image-position').textContent,'1 / 1');assert.match(page.$('history-image-preview').src,/quote/);
+  assert.equal(page.calls.length,calls);
+  await nodes(page.$('history-list'),'button').find(button => button.dataset.action === 'delete').trigger('click');assert.equal(page.$('history-image-dialog').open,false);
+});
+
+test('expanded post text survives a search and a metadata update while legacy records label viewing time',async () => {
+  const text = 'Long original text. '.repeat(45),page = fixture({entries:[post('1',{text})]});await page.controller.start();
+  const list = page.$('history-list');assert.match(withClass(list,'entry-time')[0].textContent,/Viewed/);
+  const button = withClass(list,'entry-expand')[0];await button.trigger('click');assert.equal(button.getAttribute('aria-expanded'),'true');
+  page.$('history-search').value = 'Long';await page.$('history-search').trigger('input');assert.equal(withClass(list,'entry-expand')[0].getAttribute('aria-expanded'),'true');
+  page.setSnapshot(snapshot([post('1',{text,presentation:presentation()})]));await page.controller.refresh();assert.equal(withClass(list,'entry-expand')[0].getAttribute('aria-expanded'),'true');
+  assert.doesNotMatch(withClass(list,'entry-time')[0].textContent,/Viewed/);
 });

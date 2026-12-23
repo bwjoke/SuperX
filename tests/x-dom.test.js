@@ -266,6 +266,83 @@ test('expanded detail timestamp after the body still identifies the main post', 
   assert.equal(Core.extractPost(item.article).id, '200');
 });
 
+test('media-only conversation roots without a URT id still need their own matching timestamp', () => {
+  for (const video of [false, true]) {
+    const item = post('200', 'writer', '', {feed:false});
+    item.author.setAttribute('class', 'flex items-center');
+    item.author.children = item.author.children.filter(node => node !== item.timestamp);
+    item.article.children = [item.header];
+    item.article.append(video ? e('video', {poster:'https://pbs.twimg.com/ext_tw_video_thumb/200/pu/img/thumb.jpg'}) :
+      e('img', {src:'https://pbs.twimg.com/media/picture.jpg'}));
+    item.article.append(quote(post('201', 'source')));
+    const doc = documentWith(e('main', {}, [item.row]));
+    doc.location = {href:'https://x.com/writer/status/200'};
+    assert.deepEqual(DOM.articles(doc), []);
+    item.article.append(item.timestamp);
+    assert.deepEqual(DOM.articles(doc), [item.article]);
+    assert.equal(DOM.controls(item.article).reference, item.grok);
+    const data = Core.extractPost(item.article);
+    assert.equal(data.id, '200'); assert.equal(data.author, 'Display Name @writer');
+    assert.equal(data.hasMedia, true); assert.equal(data.images.length, 1);
+    assert.equal(data.quotedContext[0].id, '201');
+    doc.location.href = 'https://x.com/writer/status/202';
+    assert.deepEqual(DOM.articles(doc), []);
+  }
+});
+
+test('a stacked author wrapper can share a header directly with More', () => {
+  const item = post(), stack = e('div', {class:'flex flex-col'}, [item.author]);
+  item.header.children = []; item.header.append(stack); item.header.append(item.more);
+  item.article.append(e('div', {role:'group'}, [item.grok]));
+  documentWith(item.row);
+  const location = DOM.controls(item.article);
+  assert.equal(location.header, item.header); assert.equal(location.reference, item.more);
+  assert.equal(location.anchor, item.more); assert.equal(location.isMore, true);
+  assert.equal(DOM.controls(item.article, node => node !== item.more), null);
+});
+
+test('a separate avatar beside or outside the author row does not absorb the post controls', () => {
+  for (const outside of [false,true]) {
+    const item = post('200', 'writer', 'Detail.', {feed:false});
+    item.author.setAttribute('class', 'flex flex-col');
+    const avatar = item.author.children.shift();
+    (outside ? item.article : item.header).append(avatar);
+    documentWith(item.row);
+    assert.equal(DOM.authorNode(item.article), item.author);
+    assert.equal(DOM.controls(item.article)?.reference, item.grok);
+  }
+});
+
+test('legacy quoted cards cannot supply a missing author and header menu', () => {
+  const item = post();
+  item.article.setAttribute('data-testid','tweet');
+  item.author.setAttribute('data-testid','User-Name');
+  const wrapper = e('div',{role:'link'},[item.header]);
+  item.article.children = [item.body];item.article.append(wrapper);documentWith(item.row);
+  assert.equal(DOM.controls(item.article), null);
+});
+
+test('an author named Grok cannot turn Follow or Subscribe into a header icon', () => {
+  const item = post('1','grok');
+  const follow = e('button',{'aria-label':'Follow Grok','data-testid':'123-follow'});
+  const subscribe = e('button',{'aria-label':'Subscribe to Grok (@grok)'},[],'Subscribe');
+  const more = e('span',{'data-slot':'xds-menu-trigger',tabindex:'0'},[e('span',{'data-icon':'icon-more-dots-hor'},[e('svg')])]);
+  item.actions.children = [];item.actions.append(follow);item.actions.append(subscribe);item.actions.append(more);
+  documentWith(item.row);
+  assert.equal(DOM.controls(item.article)?.reference, more);
+});
+
+test('Grok drawers are not timeline posts or post composers on either layout', () => {
+  for (const id of ['GrokDrawer','grokDrawer']) {
+    const feed = post('100'), other = post('101'), legacy = e('article', {'data-testid':'tweet'});
+    const editor = e('textarea', {'data-textarea-autogrow':''}), oldEditor = e('div', {'data-testid':'tweetTextarea_0'});
+    const drawer = e('aside', {'data-testid':id}, [other.row, legacy, e('form', {}, [editor, oldEditor])]);
+    const doc = documentWith(feed.row, drawer);
+    assert.deepEqual(DOM.articles(doc), [feed.article]);
+    assert.equal(DOM.isEditor(editor), false); assert.equal(DOM.isEditor(oldEditor), false);
+  }
+});
+
 test('Grok controls return the native button rather than its inner visual slot', () => {
   const item = post(), svg = item.grok.children[0];
   item.grok.children = []; item.grok.append(e('span', {class:'x-button-slot'}, [svg])); documentWith(item.row);

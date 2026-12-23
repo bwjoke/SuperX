@@ -970,6 +970,15 @@ test('history feed validation rejects forged identities, oversized batches and u
   assert.equal(forged.messages.some(m=>m.type==='HISTORY_ACK'),false);assert.deepEqual((await bg.message({type:'GET_HISTORY'})).entries.map(entry=>entry.id),['102']);
 });
 
+test('history-specific presentation preserves CDN preview parameters without entering the provider request',async()=>{
+  const bg=createBackground({session:null});await bg.ready();const port=bg.connect();await until(()=>port.messages.some(message=>message.type==='CONFIG'));
+  const presentation={displayName:'Original author',username:'author',media:[{type:'video',previewUrl:'https://pbs.twimg.com/amplify_video_thumb/123/cover?format=jpg&name=small',durationSeconds:32}],quotedPost:{...post(101),displayName:'Quoted author',media:[{type:'image',previewUrl:'https://pbs.twimg.com/media/Quote?format=png&name=large'}]}};
+  port.send({type:'HISTORY_VISIT',historyEpoch:0,posts:[{...post(100),presentation,apiKey:'history-must-not-save'}],batchId:'history-media'});
+  await until(()=>port.messages.some(message=>message.batchId==='history-media'));
+  const snapshot=await bg.message({type:'GET_HISTORY'});assert.equal(snapshot.entries[0].presentation.media[0].previewUrl,presentation.media[0].previewUrl);assert.equal(snapshot.entries[0].presentation.quotedPost.id,'101');
+  assert.equal(JSON.stringify(snapshot).includes('history-must-not-save'),false);assert.equal(bg.apiCalls.length,0);
+});
+
 test('only trusted extension pages read, remove or configure history while feed can open its safe UI',async()=>{
   const bg=createBackground();await bg.ready();const feed={id:bg.chrome.runtime.id,frameId:0,tab:{id:7},url:'https://x.com/home'};
   for(const sender of [feed,{...feed,id:'other'},{id:bg.chrome.runtime.id,url:'https://example.com/'},{id:'other',url:bg.chrome.runtime.getURL('history.html')}])for(const type of ['GET_HISTORY','GET_HISTORY_STATUS','CLEAR_HISTORY','DELETE_HISTORY','SET_HISTORY_ENABLED'])assert.equal((await bg.message({type,id:'100',enabled:false},sender)).ok,false);

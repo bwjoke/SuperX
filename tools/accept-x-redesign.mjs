@@ -93,6 +93,77 @@ try{
   check('paused mode restores cache without generation',(await sent(cachedPage.page,'ANALYZE')).length===0&&(await railText(cachedPage.page)).includes('Cached finding'));
   await cachedPage.context.close();
 
+  // December rollout: only the expanded main post keeps Grok in its header.
+  for(const scene of ['feed','detail']){
+    const {context,page}=await open(scene,{settings:{triggerMode:'paused'}});
+    const before=await page.evaluate(scene=>{
+      document.body.insertAdjacentHTML('beforeend','<svg style="position:absolute;width:0;height:0"><symbol id="icon-more-dots-hor" viewBox="0 0 24 24"><path d="M3 12h3m4 0h4m4 0h3" stroke-width="3"/></symbol></svg>');
+      const rows=[...document.querySelectorAll('.post-shell')];
+      rows.forEach((shell,index)=>{
+        const main=scene==='detail'&&index===0,article=shell.querySelector('article'),header=article.querySelector('.post-heading');
+        const author=header.querySelector('.x-middot-group'),actions=header.querySelector('.post-actions'),grok=actions.querySelector('span'),group=article.querySelector('.engagement');
+        header.style.cssText='align-items:flex-start;gap:8px';author.style.lineHeight='20px';actions.style.flex='none';
+        actions.querySelector('svg[data-icon="icon-more-dots-hor"]').outerHTML='<svg aria-hidden="true"><use href="#icon-more-dots-hor"/></svg>';
+        group.setAttribute('role','group');
+        if(main){
+          grok.style.display='flex';
+          author.className='detail-author';
+          author.style.cssText+=';display:flex;align-items:center;gap:7px';
+          author.lastElementChild.style.cssText='display:flex;flex-direction:column';
+        }
+        else{
+          shell.setAttribute('role','article');article.setAttribute('role','none');
+          author.firstElementChild.remove();author.firstElementChild.style.flexDirection='row';
+          const button=grok.querySelector('button');button.setAttribute('aria-label','解释这个帖子');button.classList.add('x-engagement-button');
+          group.append(button);grok.remove();
+          if(index===1)header.insertAdjacentHTML('afterend','<span class="translation">'+button.querySelector('svg').outerHTML+'翻译自英语</span>');
+        }
+        for(const button of actions.querySelectorAll('button'))button.style.marginBlock='-8px';
+      });
+      qa.geometry=()=>rows.map(shell=>{
+        const rect=selector=>shell.querySelector(selector).getBoundingClientRect();
+        return [rect('.post-heading').height,rect('.post-actions').height,rect('article').height,rect('.engagement').top];
+      });
+      return qa.geometry();
+    },scene);
+    await page.evaluate(()=>qa.configure({triggerMode:'custom',interfaceLanguage:'zh-CN',customTriggers:{buttonHover:true}}));await settle(page);
+    const {after,controls}=await page.evaluate(()=>({after:qa.geometry(),controls:[...document.querySelectorAll('.post-shell')].map(shell=>{
+      const header=shell.querySelector('.post-heading'),host=header.querySelector('superx-post-check'),native=header.querySelector('.post-actions button');
+      if(!host||shell.querySelectorAll('superx-post-check').length!==1)return null;
+      const a=host.getBoundingClientRect(),b=native.getBoundingClientRect();
+      const hit=rect=>document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
+      return {dy:(a.top+a.bottom-b.top-b.bottom)/2,gap:b.left-a.right,hit:hit(a)===host&&native.contains(hit(b))};
+    })}));
+    check(scene+': compact native headers and action rows do not grow',before.every(([height,group],i)=>height===(scene==='detail'&&!i?40:20)&&group===16)&&JSON.stringify(before)===JSON.stringify(after),{before,after});
+    check(scene+': exactly one control in each header, none on translations, quotes or bottom actions',controls.length===3&&controls.every(Boolean),controls);
+    check(scene+': controls align and keep separate native click targets',controls.every(c=>c&&Math.abs(c.dy)<0.5&&c.gap>=0&&c.hit),controls);
+    const guide=page.locator('grok-first-overlay .trigger-guide');
+    if(scene==='feed'){
+      const tip=await guide.evaluate(el=>{
+        const r=el.getBoundingClientRect();
+        return {id:el.dataset.postId,text:el.querySelector('.guide-copy').textContent,top:r.top,left:r.left,
+          arrow:r.left+parseFloat(el.style.getPropertyValue('--guide-arrow'))+4};
+      });
+      const anchor=await postButton(page).boundingBox();
+      check('feed: one first-use tip on the top-right SuperX button',await guide.isVisible()&&tip.id===ids.root&&
+        tip.text==='点击或悬停此按钮，即可核查帖子。',tip);
+      check('feed: the arrow points to SuperX beside More, clear of the click target',anchor&&
+        Math.abs(tip.arrow-anchor.x-anchor.width/2)<=2&&Math.abs(tip.top-anchor.y-anchor.height-10)<=1,{tip,anchor});
+      if(anchor&&await guide.isVisible()){
+        const file=path.join(output,'mixed-controls-guide-zh-CN.png');
+        await page.screenshot({path:file,clip:{x:Math.floor(tip.left)-24,y:Math.floor(anchor.y)-12,width:342,height:146}});
+        report.screenshots.push(file);
+      }
+    }else check('detail: no Home tip on the main post or its replies',await guide.isHidden());
+    check(scene+': mounting the guide and controls starts no check',(await sent(page,'ANALYZE')).length===0);
+    if(controls[1]?.hit)await postButton(page,ids.reply).click();
+    await settle(page);
+    check(scene+': the first click completes the guide once',await guide.isHidden()&&(await sent(page,'COMPLETE_TRIGGER_GUIDE')).length===1);
+    const requests=await sent(page,'ANALYZE');
+    check(scene+': translated post button dispatches only its own post',requests.length===1&&requests[0].post.id===ids.reply&&requests[0].triggerKind==='manual',requests.map(r=>r.post.id));
+    await capture(page,'mixed-controls-'+scene);await context.close();
+  }
+
   for(const scene of ['home-compose','detail','new-modal','reply-modal','quote-modal','quote-article-modal']){
     const {context,page}=await open(scene);const editor=page.locator('textarea').last();
     if(scene==='new-modal'){

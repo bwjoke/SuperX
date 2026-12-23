@@ -2,13 +2,13 @@
 
 **Understand X. Fact-check as you scroll.**
 
-[Download 1.1.6](https://github.com/bwjoke/SuperX/releases/download/v1.1.6/SuperX.zip) · [Chrome Web Store](https://chromewebstore.google.com/detail/superx/clcflilaihhnnglfamdblhopokpnlioo) · [Release notes](https://github.com/bwjoke/SuperX/releases/tag/v1.1.6) · [Website](https://superx.vip/) · [Support](https://github.com/bwjoke/SuperX/issues) · [简体中文](README.zh-CN.md) · [Privacy](PRIVACY.md)
+[GitHub ZIP 1.1.7](https://github.com/bwjoke/SuperX/releases/download/v1.1.7/SuperX.zip) · [Chrome Web Store 1.1.7](https://chromewebstore.google.com/detail/superx/clcflilaihhnnglfamdblhopokpnlioo) · [Changelog](CHANGELOG.md) · [Website](https://superx.vip/) · [Support](https://github.com/bwjoke/SuperX/issues) · [简体中文](README.zh-CN.md) · [Privacy](PRIVACY.md)
 
 SuperX is a Chrome / Edge extension that checks factual claims in X posts using a Grok subscription login, your own API Key or an official local Grok Build connection. Findings stream into a right-hand column that follows X's theme and font, while your original feed keeps its layout.
 
-**[SuperX 1.1.6 is available as GitHub Stable/Latest](https://github.com/bwjoke/SuperX/releases/tag/v1.1.6).** It fixes timeline jumping on return navigation and improves the post-header button alignment and spacing. Chrome Web Store 1.1.6 has not yet been submitted; the last verified public store version is 1.1.5.
+**[SuperX 1.1.7 is live on the Chrome Web Store](https://chromewebstore.google.com/detail/superx/clcflilaihhnnglfamdblhopokpnlioo).** Browse photos, video covers and quotes in your history. The SuperX button stays at the top of each post when X moves Grok to the bottom.
 
-The [1.1.6 release record](docs/RELEASE_1.1.6.md) records changes and acceptance scope. The [1.1.0 record](docs/RELEASE_1.1.0.md) retains the earlier store-package comparison.
+[GitHub Stable 1.1.7](https://github.com/bwjoke/SuperX/releases/tag/v1.1.7) offers the manual installer and source code. See the [publication record](docs/RELEASE_1.1.7.md) for the store package comparison.
 
 While browsing, SuperX investigates claims, relevant details and evidence without first producing another summary of the post. To check your own post or reply, click the round **SuperX** button next to Post/Reply. Findings appear below the editor and follow the draft's language. Enter text, add supported images, or use an image-only draft; empty drafts keep the button disabled. SuperX does not publish the draft.
 
@@ -26,23 +26,23 @@ SuperX supports twelve interface languages and thirteen localized package summar
 
 | Entry | Purpose | Current status |
 | --- | --- | --- |
-| [GitHub Stable 1.1.6](https://github.com/bwjoke/SuperX/releases/tag/v1.1.6) · [Download ZIP](https://github.com/bwjoke/SuperX/releases/download/v1.1.6/SuperX.zip) | Current release for manual installation and updates | Stable/Latest |
+| [GitHub Stable 1.1.7](https://github.com/bwjoke/SuperX/releases/tag/v1.1.7) · [Download ZIP](https://github.com/bwjoke/SuperX/releases/download/v1.1.7/SuperX.zip) | Current release for manual installation and updates | Stable/Latest |
 | [1.1.0 archive](https://github.com/bwjoke/SuperX/releases/tag/v1.1.0) | Earlier stable release | Original files retained |
 | [1.0.0 archive](https://github.com/bwjoke/SuperX/releases/tag/v1.0.0) | Earlier post/draft/image milestone | Historical; original files retained |
-| [Chrome Web Store](https://chromewebstore.google.com/detail/superx/clcflilaihhnnglfamdblhopokpnlioo) | Store installation and Chrome-managed updates | 1.1.5; public listing and package verified October 28, 2026 |
+| [Chrome Web Store](https://chromewebstore.google.com/detail/superx/clcflilaihhnnglfamdblhopokpnlioo) | Store installation and Chrome-managed updates | 1.1.7 · Listing and package verified December 23, 2026 |
 | [0.9.13 Preview archive](https://github.com/bwjoke/SuperX/releases/tag/v0.9.13) | Earlier draft-check preview, retained unchanged | Historical pre-release |
 | [0.7.26 archive](https://github.com/bwjoke/SuperX/releases/tag/v0.7.26) | Earlier release with explanations, retained unchanged | Historical |
 | [All GitHub Releases](https://github.com/bwjoke/SuperX/releases) | Versioned installation packages, source and checksums | Available |
-| [Latest stable ZIP](https://github.com/bwjoke/SuperX/releases/latest/download/SuperX.zip) | Current GitHub Stable package | 1.1.6 |
+| [Latest stable ZIP](https://github.com/bwjoke/SuperX/releases/latest/download/SuperX.zip) | Current GitHub Stable package | 1.1.7 |
 | [GitHub Issues](https://github.com/bwjoke/SuperX/issues) | Bugs, feature requests and shared support for both channels | Open |
 
-[SuperX.vip](https://superx.vip/) is the website; [bwjoke/SuperX](https://github.com/bwjoke/SuperX) hosts source, release notes and support. GitHub Stable is 1.1.6; the last verified Chrome Web Store version is 1.1.5. Earlier tags, attachments and hashes remain unchanged. See [release channels](docs/RELEASE_CHANNELS.md).
+[SuperX.vip](https://superx.vip/) is the project website. [GitHub](https://github.com/bwjoke/SuperX) hosts source code, downloads and support. See [release channels](docs/RELEASE_CHANNELS.md) for version and update details.
 
 The [acceptance record](docs/RELEASE_CHECKLIST.md) distinguishes automated checks, isolated browser fixtures and installed-browser/provider tests. The new image transport checks do not establish live model comprehension on every connection. Installed Edge/macOS, fresh real-account API Key/local Build draft runs and OAuth restart/expiry scenarios retain their documented limitations. Neither a Stable label nor store publication expands that evidence.
 
 ## Features
 
-**New in 1.1.6:** stable timeline position when returning from a post detail, with aligned and evenly spaced SuperX controls on both X layouts, including Subscribe/Follow headers.
+**In 1.1.7**, search history by quoted text, repost attribution and image descriptions. Open a photo to view it at a larger size, or select a video cover to watch on X.
 
 The popup and Settings share Automatic / Custom / Pause choices. Custom can combine the post-header SuperX button, button hover, whole-post hover, automatic detail-post checks and automatic reply checks. The button, both one-second hover rules and detail-post checks start enabled; automatic reply checks start disabled. Existing choices are retained. Cached answers appear in every mode without a new model request. Hover starts an unchecked post; click again to explicitly recheck. Switching modes keeps accepted answers running.
 
@@ -68,7 +68,7 @@ SuperX's AI features require a configured connection; local browsing history wor
 
 Requirements: desktop Chrome or Chromium-based Edge 120+, and provider access to the selected model and search tools. API Key and OAuth modes run entirely in the browser. The optional local mode provides Windows PowerShell and macOS Terminal guidance for official Grok. OAuth has been exercised in installed Windows Chrome; macOS, other browsers and local CLI acceptance remain separate checks. Automated tests are not a live-device pass.
 
-Install version 1.1.5 from the Chrome Web Store for Chrome-managed updates:
+**Installation and automatic updates in Chrome**
 
 1. Open [SuperX in the Chrome Web Store](https://chromewebstore.google.com/detail/superx/clcflilaihhnnglfamdblhopokpnlioo) and choose **Add to Chrome**.
 2. Open **Settings → Connection**. New installations default to **Sign in · The X Subscription**: choose **Sign in to Grok** and approve the short code on the official page. You can instead configure **Grok API Key** or **Grok Build · Local CLI / ACP**. Each initially selects **Grok 4.3 / None**. Save settings, enable SuperX and open X.
@@ -76,10 +76,10 @@ Install version 1.1.5 from the Chrome Web Store for Chrome-managed updates:
 
 For Edge or a manual GitHub installation:
 
-1. Download the [**1.1.6 Stable installation ZIP**](https://github.com/bwjoke/SuperX/releases/download/v1.1.6/SuperX.zip) and extract it, or choose another labelled Preview or Stable package from [Releases](https://github.com/bwjoke/SuperX/releases). The versioned `SuperX-<version>.zip` and `SuperX.zip` attachments are identical. Alternatively, download the source and use its `extension/` folder.
+1. Download the [**1.1.7 Stable installation ZIP**](https://github.com/bwjoke/SuperX/releases/download/v1.1.7/SuperX.zip) and extract it, or choose another labelled Preview or Stable package from [Releases](https://github.com/bwjoke/SuperX/releases). The versioned `SuperX-<version>.zip` and `SuperX.zip` attachments are identical. Alternatively, download the source and use its `extension/` folder.
 2. Open `chrome://extensions` or `edge://extensions` and enable **Developer mode**.
 3. Choose **Load unpacked** and select the folder containing `manifest.json`.
-4. Open SuperX settings, configure a connection available in that release and save. Enable SuperX and refresh X. Version 1.1.6 supports subscription sign-in, API Key and CLI / ACP; older archived releases may offer fewer connections.
+4. Open SuperX settings, configure a connection available in that release and save. Enable SuperX and refresh X. Version 1.1.7 supports subscription sign-in, API Key and CLI / ACP; older archived releases may offer fewer connections.
 
 To upgrade a manual installation, replace the files in the folder you actually loaded, reload the extension, then refresh X. Keep that folder in a permanent location. The GitHub-generated source archive is different from the extension ZIP attached to a release.
 
@@ -141,9 +141,11 @@ Completed results are reusable for up to 24 hours within the current browser ses
 
 Open **Browsing history** from the right-column header, extension popup or Settings. It lists supported posts actually visible while SuperX and history recording are enabled, with no dwell delay and no API Key required. Recording is enabled by default. Repeated views of a post are merged and move it to the top; its retention period is 24 hours after the latest view.
 
-The history stores the displayed post text, author, URL, language, viewing times and available generated answers, sources, Token/model details and comment drafts in restricted `chrome.storage.local`. It survives browser restart, is not encrypted or synced, and is bounded to 1,000 posts and approximately 6 MB. Storage limits may remove older entries before 24 hours. It does not preserve a full post archive or save images. Opening, searching or expanding a saved answer makes no API request and does not preload remote images. Opening an original post or source link visits that website.
+History keeps displayed post text, authors, URLs, language, viewing times, quotes, repost information and media links in restricted `chrome.storage.local`. It can also retain answers, sources, token and model details, and comment drafts. Records survive a browser restart and are stored locally without encryption or sync. The limits of 1,000 posts and about 6 MB can remove older entries before 24 hours.
 
-Search posts, authors and saved answers; remove individual entries or use **Clear history** to delete everything saved there. Turn off **Save browsing history** to stop new records and answer updates without deleting existing entries. Expired records are excluded from history views and pruned on startup, history reads/writes and an hourly background alarm. Browser shutdown, scheduling delays or storage errors can delay physical cleanup; there is no exact-time deletion guarantee.
+Opening history, searching and reading saved answers use no model requests. The browser loads avatars, photos and video covers on demand from X’s image CDN without sending a referrer. History stores media links only. Video covers, original posts and source links open their respective websites.
+
+Search posts, authors and saved answers. Remove individual entries or use **Clear history** to delete everything saved there. Turn off **Save browsing history** to stop new records and answer updates without deleting existing entries. Expired records are excluded from history views and pruned on startup, history reads/writes and an hourly background alarm. Browser shutdown, scheduling delays or storage errors can delay physical cleanup; there is no exact-time deletion guarantee.
 
 History is separate from the API result cache: **Clear cache**, clearing/replacing the API Key and ending the browser session do not delete it. **Clear history** does not delete the Key or result cache, and does not erase an answer already displayed in X. Viewing history never automatically resumes analysis. Private or protected posts can be retained if they were visible on a supported page; see [Privacy](PRIVACY.md).
 

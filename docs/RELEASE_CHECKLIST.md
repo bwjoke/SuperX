@@ -2,6 +2,13 @@
 
 This checklist separates reproducible checks from manual browser and service checks. A passing mock test suite is not evidence that a particular X account, browser installation, or paid API request works.
 
+## 1.1.7 store verification — 2026-12-23
+
+- [x] Preserve the 52-file upload ZIP and confirm the public listing shows 1.1.7.
+- [x] Compare the Google-delivered CRX to the original ZIP. All 51 non-manifest files match. See the [publication record](RELEASE_1.1.7.md).
+- [x] Check the history media disclosure in the bundled privacy page and the local website copy.
+- [ ] Verify the deployed privacy page describes the on-demand X CDN requests.
+
 ## 1.1.6 release — 2026-10-31
 
 - [x] Fix the timeline-height changes caused by the custom post-header button, retaining X's own scroll restoration and native Grok/More group.
@@ -11,7 +18,7 @@ This checklist separates reproducible checks from manual browser and service che
 - [x] Authorize GitHub publication and preserve the accepted 52-file installation ZIP, SHA256 `81bc9a9c745c30e8e68e0ee8923e48e8c85b2e6a10ab32ca651cefc9df70ca9e`.
 - [x] Pass release-source validation and [GitHub three-platform CI](https://github.com/bwjoke/SuperX/actions/runs/41117545061); verify all seven workflow attachments match the local bundle and accepted ZIP.
 - [x] Publish the reviewed [v1.1.6 release](https://github.com/bwjoke/SuperX/releases/tag/v1.1.6) as Stable/Latest and verify anonymous public installation/source downloads.
-- [ ] Upload the same ZIP to the Chrome Web Store and record actual review/publication status. The public store remains 1.1.5 at preparation time.
+- The store was at 1.1.5 when this release was prepared. The [verified 1.1.7 store release](RELEASE_1.1.7.md) supersedes this upload task.
 
 See [the 1.1.6 record](RELEASE_1.1.6.md) for scope, evidence and publication details. This patch does not add new provider, permission or privacy behavior.
 

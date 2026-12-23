@@ -2,6 +2,14 @@
 
 SuperX release history. The extension's `manifest.json` is the authoritative installed version. Test counts below describe those releases' recorded checks, not live provider or browser-store certification.
 
+## 1.1.7 — Browsing history and X post controls
+
+- Browse recent posts with author avatars, photo galleries, video covers, quoted posts and repost attribution when available. Open a photo to zoom in or select a video cover to watch on X.
+- Find posts by quoted text, the person who reposted them or image descriptions, in addition to the existing search fields.
+- Keep the SuperX button in the post header when X moves Grok into the lower action bar. Existing layouts still show SuperX beside the header controls.
+- History stays on the device. Media previews load from X’s image CDN on demand. Searching and viewing saved results use no model requests. Extension permissions are unchanged.
+- See the [1.1.7 publication record](docs/RELEASE_1.1.7.md) for the Chrome Web Store package comparison.
+
 ## 1.1.6 — Timeline return stability (2026-10-31)
 
 - Keep the post's native Grok/More button group intact. Place the SuperX control beside that group so constrained action rows do not wrap and change virtualized post heights during history restoration.

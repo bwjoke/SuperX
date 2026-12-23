@@ -654,7 +654,7 @@ chrome.runtime.onConnect.addListener(port => {
         if(!trustedFeed(port.sender))return;
         const batchId=String(message.batchId||'').slice(0,80),ack=ok=>{if(batchId)send(port,{type:'HISTORY_ACK',batchId,ok,epoch:history.config().epoch});};
         if(!settings.enabled||!Array.isArray(message.posts)||message.posts.length>30||message.historyEpoch!==history.config().epoch){ack(false);return;}
-        const posts=[];for(const raw of message.posts){try{posts.push(sanitizePost(raw));}catch{/* An invalid record cannot make a trusted batch fail. */}}
+        const posts=[];for(const raw of message.posts){const value=SuperXHistoryStore.cleanPost(raw);if(value)posts.push(value);}
         try{const status=await history.visit(posts,message.historyEpoch);ack(status.enabled&&message.historyEpoch===status.epoch&&posts.length>0);}catch{ack(false);/* History failure never affects the analysis queue. */}return;
       }
       if(message.type==='SET_ENABLED') { await queueSettingsMutation(()=>({...settings,triggerMode:message.enabled?(settings.triggerMode==='paused'?'automatic':settings.triggerMode):'paused'})); return; }

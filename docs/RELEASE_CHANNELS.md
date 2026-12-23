@@ -34,8 +34,8 @@ Use these destinations on the README, website and store support entry:
 | Source | `https://github.com/bwjoke/SuperX` |
 | Archived Preview 0.9.13 release | `https://github.com/bwjoke/SuperX/releases/tag/v0.9.13` |
 | Archived Preview 0.9.13 ZIP | `https://github.com/bwjoke/SuperX/releases/download/v0.9.13/SuperX.zip` |
-| Stable 1.1.6 release | `https://github.com/bwjoke/SuperX/releases/tag/v1.1.6` |
-| Download Stable 1.1.6 ZIP | `https://github.com/bwjoke/SuperX/releases/download/v1.1.6/SuperX.zip` |
+| Stable 1.1.7 release | `https://github.com/bwjoke/SuperX/releases/tag/v1.1.7` |
+| Download Stable 1.1.7 ZIP | `https://github.com/bwjoke/SuperX/releases/download/v1.1.7/SuperX.zip` |
 | Archived 1.1.0 release | `https://github.com/bwjoke/SuperX/releases/tag/v1.1.0` |
 | Archived 1.0.0 release | `https://github.com/bwjoke/SuperX/releases/tag/v1.0.0` |
 | Archived 1.0.0 ZIP | `https://github.com/bwjoke/SuperX/releases/download/v1.0.0/SuperX.zip` |
@@ -84,7 +84,7 @@ For each promotion, record this information in its release notes or release repo
 
 An unpacked GitHub installation does not become a store installation automatically. Its development ID can differ from the published store ID, `clcflilaihhnnglfamdblhopokpnlioo`. Settings and remembered Keys belong to the extension's storage and are not automatically migrated between different IDs or browser profiles. Removing an extension clears its local storage.
 
-When switching channels, keep any custom prompt text you need, disable the old installation to avoid duplicate paid analysis, install the desired channel and configure its supported connection. Stable 1.1.6 offers direct subscription sign-in, API Key and local Grok Build / CLI / ACP. New installations default to subscription sign-in and Grok 4.3 / None; saved connection choices are retained. Do not promise a seamless migration until it has been tested with the real store item. A future explicit settings export should exclude credentials; it is not currently implemented.
+When switching channels, keep any custom prompt text you need, disable the old installation to avoid duplicate paid analysis, install the desired channel and configure its supported connection. Stable 1.1.7 offers direct subscription sign-in, API Key and local Grok Build / CLI / ACP. New installations default to subscription sign-in and Grok 4.3 / None; saved connection choices are retained. Do not promise a seamless migration until it has been tested with the real store item. A future explicit settings export should exclude credentials; it is not currently implemented.
 
 ## Shared project home and support
 
@@ -94,17 +94,17 @@ Until Discussions is enabled, the **Usage question** issue form provides a suppo
 
 [superx.vip](https://superx.vip/) provides the product website, with **Install stable**, **Try preview**, **Source**, **Support** and **Privacy** entries as each destination becomes available. Downloads come from GitHub and the Chrome Web Store. Keep [privacy/](https://superx.vip/privacy/) as a permanent public policy path. The website is deployed and maintained separately; its source and deployment configuration are excluded from the extension repository and source release. Do not deploy the extension repository over the existing website.
 
-## Current release status — 2026-10-31
+## Current release status — 2026-12-23
 
-**GitHub Stable/Latest is [SuperX 1.1.6](https://github.com/bwjoke/SuperX/releases/tag/v1.1.6).** Download the [1.1.6 installation ZIP](https://github.com/bwjoke/SuperX/releases/download/v1.1.6/SuperX.zip), or use the [latest stable ZIP](https://github.com/bwjoke/SuperX/releases/latest/download/SuperX.zip). Unpacked installations update manually.
+**GitHub Stable/Latest is [SuperX 1.1.7](https://github.com/bwjoke/SuperX/releases/tag/v1.1.7).** Download the [1.1.7 installation ZIP](https://github.com/bwjoke/SuperX/releases/download/v1.1.7/SuperX.zip), or use the [latest stable ZIP](https://github.com/bwjoke/SuperX/releases/latest/download/SuperX.zip). Unpacked installations update manually.
 
-Version 1.1.6 fixes timeline jumping on return navigation and improves native button alignment and spacing on both X layouts. [The release record](RELEASE_1.1.6.md) includes the successful three-platform CI, release workflow, installed acceptance and public-download verification. The installation ZIP retains the maintainer-approved SHA256 `81bc9a9c745c30e8e68e0ee8923e48e8c85b2e6a10ab32ca651cefc9df70ca9e`.
+Version 1.1.7 adds media previews and broader search to history. The SuperX button remains in the post header on X layouts with Grok in the lower action bar. The installation ZIP matches the [verified store upload](RELEASE_1.1.7.md), SHA-256 `d936d7f1f1f56b9ee5018d8df1d968715ab338401c3b0f5e0caeba958968f50e`. The [1.1.6 release](RELEASE_1.1.6.md) and its original files remain available.
 
 Version [1.0.0](https://github.com/bwjoke/SuperX/releases/tag/v1.0.0) remains an unchanged historical milestone combining automatic post fact-checking with explicit checks of post/reply drafts and images. Its source tag, installation/source packages and original hashes remain available.
 
-The last verified [Chrome Web Store](https://chromewebstore.google.com/detail/superx/clcflilaihhnnglfamdblhopokpnlioo) release is **1.1.5**, updated October 28, 2026. The maintainer confirmed publication and the official listing and Google-delivered package were verified that day. Version 1.1.6 is published on GitHub and ready for store upload; it has not yet been submitted, reviewed or published by the store. The historical 1.1.0 comparison below remains unchanged.
+The [Chrome Web Store](https://chromewebstore.google.com/detail/superx/clcflilaihhnnglfamdblhopokpnlioo) offers **SuperX 1.1.7**. The maintainer confirmed publication. The English listing showed an update date of December 16, 2026. The December 23 [package comparison](RELEASE_1.1.7.md) matched all 51 non-manifest files in the upload ZIP. Google added its update URL and verification metadata.
 
-The [public privacy page](https://superx.vip/privacy/) is deployed separately from the repository. Its updated 1.1.5 policy was deployed and verified over HTTPS on October 28, including the local-only first-use guide state.
+The [public privacy page](https://superx.vip/privacy/) is deployed separately. The [1.1.7 policy](../PRIVACY.md) covers on-demand image requests to X’s CDN, local history storage and the handling of saved answers.
 
 See [the acceptance record](RELEASE_CHECKLIST.md) for exact automated, isolated-browser and live test scope. Earlier Windows Chrome reply/quote checks and image transport fixtures do not establish every provider's live image interpretation, installed Edge/macOS behavior or the remaining OAuth restart/expiry scenarios.
 
@@ -176,9 +176,9 @@ GitHub 解压版需要手动更新，商店版由 Chrome 更新。当前不同�
 
 2026-10-08 已核验 Chrome 商店公开版本为 0.7.26，商品 ID 为 `clcflilaihhnnglfamdblhopokpnlioo`。Google CRX 与 GitHub ZIP 的非 manifest 文件逐字节相同，仅多出商店验证元数据，manifest 仅增加 `update_url`。用户已确认商店安装后的解释、Fact Check、Key 保存及重启恢复正常；GitHub 同一版本已晋升 Stable/Latest，标签及附件保持不变。这是 10 月 8 日晋升时的历史状态，当时没有更新的预览版。
 
-**GitHub Stable/Latest 已发布 1.1.6；Chrome 商店上次核验的公开版本为 1.1.5，1.1.6 待上传审核。** 维护者已确认 [Chrome 商店](https://chromewebstore.google.com/detail/superx/clcflilaihhnnglfamdblhopokpnlioo)公开 1.1.5，并于 10 月 28 日核验官方页面和 Google 安装包。51 个非 manifest 文件与 GitHub ZIP 逐字节一致，仅有 Google 更新地址和验证元数据差异。也可从 [GitHub 下载 1.1.6 安装 ZIP](https://github.com/bwjoke/SuperX/releases/download/v1.1.6/SuperX.zip)，解压安装后手动更新。1.1.0 的历史比对记录和原附件保留。
+**[Chrome 商店](https://chromewebstore.google.com/detail/superx/clcflilaihhnnglfamdblhopokpnlioo)已公开 1.1.7，[GitHub 稳定版](https://github.com/bwjoke/SuperX/releases/tag/v1.1.7)为 1.1.7。** 2026 年 12 月 23 日核对商店页面和 Google 下发的安装包。51 个非 manifest 文件与上传 ZIP 逐字节一致。Google 仅增加了更新地址和验证元数据。详见 [1.1.7 比对记录](RELEASE_1.1.7.md)。
 
-1.1.6 修复从详情页返回时的时间线抖动，改善新旧 X 页面上的按钮对齐与间距。[发布记录](RELEASE_1.1.6.md)及[验收记录](RELEASE_CHECKLIST.md)包含三平台 CI、发布构建及公开下载核对结果。历史标签与附件保持不变。官网隐私页独立部署，提交商店前需再次核对当前政策内容。
+1.1.7 改进了浏览历史和新版 X 的按钮定位。历史记录保存在本机，头像、图片和视频封面按需从 X 图片 CDN 加载。详见[隐私说明](https://superx.vip/privacy/)。[1.1.6 发布记录](RELEASE_1.1.6.md)、[验收记录](RELEASE_CHECKLIST.md)和历史附件均保留。
 
 **[0.9.13 Preview](https://github.com/bwjoke/SuperX/releases/tag/v0.9.13)** 作为较早草稿核查版本归档，原始[安装 ZIP](https://github.com/bwjoke/SuperX/releases/download/v0.9.13/SuperX.zip)、源码和校验值不变。0.9.12 及更早版本的发布、商店文件比对和验收记录保留在上文。
 

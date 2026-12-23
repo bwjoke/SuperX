@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SuperX",
-  "version": "1.1.6",
+  "version": "1.1.7",
   "homepage_url": "https://superx.vip/",
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",

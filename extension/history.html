@@ -6,6 +6,7 @@
     <title>SuperX · Browsing history</title>
     <link rel="stylesheet" href="history.css">
     <script src="feed-core.js" defer></script>
+    <script src="history-store.js" defer></script>
     <script src="ui-i18n.js" defer></script>
     <script src="marked.umd.js" defer></script>
     <script src="markdown-renderer.js" defer></script>
@@ -62,5 +63,20 @@
         </div>
       </main>
     </div>
+    <dialog id="history-image-dialog" class="history-image-dialog" aria-label="View image">
+      <div class="image-dialog-header">
+        <span id="history-image-label" class="image-dialog-label"></span>
+        <button id="history-image-close" class="image-dialog-button image-dialog-close" type="button" data-i18n-aria="history.closeImage" aria-label="Close image">×</button>
+      </div>
+      <div class="image-dialog-stage">
+        <img id="history-image-preview" alt="" referrerpolicy="no-referrer">
+        <p id="history-image-failed" class="help" data-i18n="history.imageUnavailable" hidden>Image unavailable</p>
+      </div>
+      <div class="image-dialog-footer">
+        <button id="history-image-previous" class="image-dialog-button" type="button" data-i18n-aria="history.previousImage" aria-label="Previous image">‹</button>
+        <span id="history-image-position" aria-live="polite"></span>
+        <button id="history-image-next" class="image-dialog-button" type="button" data-i18n-aria="history.nextImage" aria-label="Next image">›</button>
+      </div>
+    </dialog>
   </body>
 </html>

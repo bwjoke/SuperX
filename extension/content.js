@@ -15,7 +15,9 @@
   const postShell = article => DOM?.shell?.(article) || article;
   const postRow = article => DOM?.row?.(article) || article.closest('[data-testid="cellInnerDiv"]') || article;
   const modernPost = article => Boolean(DOM?.isModern?.(article));
+  const inGrokDrawer = article => Boolean(article.closest?.('[data-testid="GrokDrawer"], [data-testid="grokDrawer"]'));
   function nativeEntryCurrent(entry) {
+    if(inGrokDrawer(entry.article))return false;
     if(!modernPost(entry.article))return true;
     const url=DOM?.postURL?.(entry.article),id=Core.canonicalPostUrl(url)?.match(/\/status\/(\d+)$/)?.[1];
     if(id&&String(entry.post.id)===id)return true;
@@ -123,19 +125,24 @@
     scheduleLayout();
     tick();
   },{threshold:0});
+  const controlAttributes=['data-icon','aria-label','title','xlink:href'];
   const mutations = new MutationObserver(changes=>{
     changes=changes.filter(change=>change.target!==overlay&&!overlay.contains(change.target)&&!change.target?.closest?.('superx-draft-action, superx-draft-panel, superx-post-check, [data-testid="GrokDrawer"], [data-testid="grokDrawer"]'));
+    changes=changes.filter(({attributeName,target})=>!controlAttributes.includes(attributeName)||
+      triggerMode()==='custom'&&target.closest?.('button, [role="button"]')&&target.closest('article')&&
+      !target.closest('[data-engagement-action], [role="group"]'));
     if(!changes.length)return;
     syncXModalVisibility();
     themeDirty=true;
     scheduleLayout();
     if(changes.some(change=>{
       if(change.type!=='attributes')return true;
+      if(controlAttributes.includes(change.attributeName))return false;
       if(['poster','sizes','media'].includes(change.attributeName))return nativePostMediaTarget(change.target);
       return !['class','style','hidden','aria-hidden'].includes(change.attributeName)||affectsDisplayedPostBody(change.target)||affectsDisplayedPostMedia(change.target);
     }))scheduleScan();
   });
-  mutations.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['href','data-href','data-index','src','srcset','sizes','media','poster','alt','lang','datetime','data-testid','class','style','hidden','aria-hidden','role','aria-modal','open','inert']});
+  mutations.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['href','data-href','data-index','src','srcset','sizes','media','poster','alt','lang','datetime','data-testid','data-slot','class','style','hidden','aria-hidden','role','aria-modal','open','inert',...controlAttributes]});
   const themeObserver=new MutationObserver(changes=>{
     themeDirty=true;syncUILanguage();draftComposer?.refresh();scheduleLayout();
     if(changes.some(change=>change.target===document.documentElement&&['class','style','hidden','aria-hidden'].includes(change.attributeName)))scheduleScan();
@@ -1277,13 +1284,13 @@
       detachedEntries.clear();
     }
     const currentArticles=postArticles();
-    for(const [article,entry] of entries)if(!article.isConnected||modernPost(article)&&!currentArticles.includes(article))removeEntry(article,entry);
+    for(const [article,entry] of entries)if(!article.isConnected||!currentArticles.includes(article)&&(modernPost(article)||inGrokDrawer(article)))removeEntry(article,entry);
     if(!supportedPage()){scheduleLayout();return;}
     for(const article of currentArticles) {
       const data=Core.extractPost(article);if(!data){const previous=entries.get(article);if(previous)removeEntry(article,previous);continue;}
       const signature=JSON.stringify([Core.postFingerprint(data),Boolean(data.isPromoted)]);let entry=entries.get(article);
       const mediaSnapshot=postMediaSnapshot(article);
-      if(entry){entry.path=pageRouteKey();entry.mediaSnapshot=mediaSnapshot;}
+      if(entry){entry.path=pageRouteKey();entry.mediaSnapshot=mediaSnapshot;updateHistorySnapshot(entry,data);}
       if(entry&&entry.signature===signature&&entry.card.isConnected){syncPostControl(entry);continue;}
       if(entry&&entry.post.id===data.id&&(entry.post.text!==data.text||entry.post.language!==data.language))historySeen.delete(data.id);
       const identity=post=>Core.apiPostIdentity(post,settings);
@@ -1312,6 +1319,7 @@
         const {card,ui}=createCard(entry);entry.card=card;entry.ui=ui;
       }
       entry.mediaSnapshot=mediaSnapshot;
+      updateHistorySnapshot(entry,data);
       overlayShadow.append(entry.card);entries.set(article,entry);observer.observe(article);
       resizeObserver?.observe(article);resizeObserver?.observe(entry.ui.box);
       entry.card.hidden=true;refreshCard(entry);
@@ -1391,7 +1399,7 @@
     button.setAttribute('data-hover-countdown',entry.hoverProgressPhase);
   }
   function triggerTargetReady(entry,kind) {
-    if(document.hidden||pageSuspended||!supportedPage()||syncXModalVisibility()||entries.get(entry.article)!==entry||!entry.article.isConnected||entry.post.isPromoted)return false;
+    if(document.hidden||pageSuspended||!supportedPage()||syncXModalVisibility()||entries.get(entry.article)!==entry||!entry.article.isConnected||entry.post.isPromoted||inGrokDrawer(entry.article))return false;
     if(!Core.postTriggerAllowed(settings,kind,entry.post,triggerPageURL()))return false;
     const data=Core.extractPost(entry.article);
     if(!data||data.id!==entry.post.id||Core.apiPostIdentity(data,settings)!==Core.apiPostIdentity(entry.post,settings)){scheduleScan();return false;}
@@ -1480,6 +1488,10 @@
     state.timer=setTimeout(()=>{
       if(hoverChecks.get(kind)!==state)return;
       if(document.hasFocus?.()===false){clearHoverChecks(entry);return;}
+      if(kind==='button-hover'&&(!entry.checkHost?.isConnected||!entry.article.contains(entry.checkHost)||
+          !entry.checkHost.nextElementSibling?.contains(entry.checkReference)||postControlLocation(entry)?.reference!==entry.checkReference)){
+        clearHoverChecks(entry,kind);return;
+      }
       state.fired=true;activatePost(entry,kind);
       // A completed hover cannot keep starting timers on every pointermove.
       hoverChecks.set(kind,state);
@@ -1490,50 +1502,32 @@
     clearHoverChecks(entry);
     for(const [name,handler] of entry.postHoverListeners||[])entry.hoverArticle?.removeEventListener(name,handler);
     entry.postHoverListeners=null;entry.hoverArticle=null;
-    entry.checkHost?.remove();entry.checkHost=null;entry.checkButton=null;entry.hoverProgressState=undefined;
+    removeCheckButton(entry);
+  }
+  function removeCheckButton(entry) {
+    clearHoverChecks(entry,'button-hover');
+    entry.checkHost?.remove();entry.checkHost=null;entry.checkButton=null;entry.checkReference=null;
+    entry.hoverProgressState=undefined;entry.controlSpacing=undefined;
   }
   function postControlLocation(entry) {
+    const location=DOM?.controls?.(entry.article,element=>{
+      const box=element.getBoundingClientRect();
+      return box.width>0&&box.height>0;
+    });
+    if(!location)return null;
+    const {author,header:row,anchor,reference,peer,isMore}=location;
+    const box=reference.getBoundingClientRect(),hovered=reference.matches(':hover');
+    const svg=reference.querySelector('svg')||peer?.querySelector('svg'),iconRect=svg?.getBoundingClientRect();
     if(modernPost(entry.article)) {
-      const location=DOM.controls(entry.article),reference=location?.reference;
-      if(!reference||!location.header||!location.anchor)return null;
-      const style=getComputedStyle(reference),box=reference.getBoundingClientRect(),svg=reference.querySelector('svg'),iconRect=svg?.getBoundingClientRect(),iconStyle=getComputedStyle(svg||reference);
-      if(!(box.width>0&&box.height>0))return null;
-      const foreground=iconStyle.color||style.color||'#71767b';
+      const style=getComputedStyle(reference),iconStyle=getComputedStyle(svg||reference);
       const cssVar=name=>style.getPropertyValue?.(name)?.trim();
+      const foreground=cssVar(isMore?'--x-fg-tertiary':'--x-fg-secondary')||
+        (hovered&&entry.checkHost?.style.getPropertyValue('--sp-fg'))||iconStyle.color||style.color||'#71767b';
       const background=cssVar('--x-btn-ghost-hover')||cssVar('--x-hover-subtle')||'color-mix(in srgb, currentColor 8%, transparent)';
       // Computed width is the icon's layout size; its bounding box also includes
       // X's transient hover transform and must not resize our neighbour.
-      return {row:location.header,anchor:location.anchor,reference,peer:location.peer,icon:Math.max(12,Math.min(24,parseFloat(iconStyle.width)||iconRect?.width||16)),size:Math.min(40,box.height),width:Math.min(40,box.width),halo:{width:box.width,height:box.height},foreground,hoverForeground:foreground,hoverBackground:background,pressedBackground:cssVar('--x-btn-ghost-pressed')||background,modern:true};
+      return {author,row,anchor,reference,peer,isMore,icon:Math.max(12,Math.min(24,parseFloat(iconStyle.width)||iconRect?.width||16)),size:Math.min(40,box.height),width:Math.min(40,box.width),halo:{width:box.width,height:box.height},foreground,hoverForeground:cssVar('--x-fg-primary')||foreground,hoverBackground:background,pressedBackground:cssVar('--x-btn-ghost-pressed')||background,modern:true};
     }
-    const article=entry.article,own=element=>{
-      if(element?.closest('article[data-testid="tweet"]')!==article)return false;
-      for(let node=element.parentElement;node&&node!==article;node=node.parentElement){
-        if(/^(?:quoteTweet|quotedTweet|quoted-post|card\.wrapper)$/i.test(node.getAttribute('data-testid')||'')||node.tagName!=='A'&&node.getAttribute('role')==='link')return false;
-      }
-      return true;
-    };
-    const measurable=element=>{
-      const box=element.getBoundingClientRect(),css=getComputedStyle(element);
-      return !element.hidden&&element.getAttribute('aria-hidden')!=='true'&&css.display!=='none'&&!['hidden','collapse'].includes(css.visibility)&&box.width>0&&box.height>0;
-    };
-    const caret=[...article.querySelectorAll('[data-testid="caret"]')].find(element=>own(element)&&measurable(element));
-    const name=[...article.querySelectorAll('[data-testid="User-Name"]')].find(own);
-    if(!name)return null;
-    const grok=[...article.querySelectorAll('button, [role="button"], [data-testid="grok"]')].find(element=>own(element)&&measurable(element)&&/grok/i.test([element.getAttribute('data-testid'),element.getAttribute('aria-label'),element.getAttribute('title')].join(' ')));
-    const reference=grok||caret;
-    if(!reference)return null;
-    let row=reference.parentElement;
-    while(row&&row!==article&&!row.contains(name)){
-      const css=getComputedStyle(row);
-      if(css.display==='flex'&&css.flexDirection!=='column'&&row.children.length>1)break;
-      if(!row.parentElement||row.parentElement===article||row.parentElement.contains(name))break;
-      row=row.parentElement;
-    }
-    if(!row||row===article||row.contains(name))return null;
-    let anchor=reference;while(anchor.parentElement&&anchor.parentElement!==row)anchor=anchor.parentElement;
-    const svg=reference.querySelector('svg')||caret?.querySelector('svg');
-    const iconRect=svg?.getBoundingClientRect(),box=reference.getBoundingClientRect();
-    if(!(box.width>0&&box.height>0))return null;
     const icon=Math.min(26,Math.max(14,iconRect?.width||20));
     // X keeps the icon's small layout box and paints a larger rounded hover
     // background in an absolutely positioned child. Match that paint without
@@ -1548,10 +1542,10 @@
     }
     // The wrapper may inherit the page's white/black text while the actual
     // Grok symbol is muted. Do not save its transient blue hovered color.
-    const hovered=reference.matches(':hover'),colorSource=hovered?(caret||reference):reference;
-    const foreground=hovered&&!grok?(entry.checkHost?.style.getPropertyValue('--sp-fg')||overlay.style.getPropertyValue('--gf-muted')||'#71767b'):
+    const colorSource=hovered?(peer||reference):reference;
+    const foreground=hovered&&!peer?(entry.checkHost?.style.getPropertyValue('--sp-fg')||overlay.style.getPropertyValue('--gf-muted')||'#71767b'):
       getComputedStyle(colorSource.querySelector('svg')||colorSource).color||'#71767b';
-    return {row,anchor,reference,peer:grok?caret:null,icon,size:Math.min(40,box.height),width:Math.min(40,box.width),halo,foreground};
+    return {author,row,anchor,reference,peer,isMore,icon,size:Math.min(40,box.height),width:Math.min(40,box.width),halo,foreground};
   }
   function postControlInk(button) {
     const svg=button?.querySelector('svg');
@@ -1571,7 +1565,8 @@
     } catch(_){return null;}
   }
   function postControlSpacing(entry,location) {
-    const fallback={gap:Math.min(6,Math.max(4,Math.round(location.icon*.3)))},peer=location.peer;
+    const nativeGap=location.isMore&&parseFloat(getComputedStyle(location.row).columnGap);
+    const fallback={gap:nativeGap>0&&nativeGap<=8?nativeGap:Math.min(6,Math.max(4,Math.round(location.icon*.3)))},peer=location.peer;
     if(!peer||peer===location.reference||!location.row.contains(peer))return fallback;
     const referenceBox=location.reference.getBoundingClientRect(),peerBox=peer.getBoundingClientRect();
     if(!(peerBox.width>0&&peerBox.height>0)||Math.abs((referenceBox.top+referenceBox.bottom-peerBox.top-peerBox.bottom)/2)>Math.max(referenceBox.height,peerBox.height)/3)return fallback;
@@ -1590,8 +1585,7 @@
   }
   function postControlMount(entry,location) {
     if(!location)return null;
-    const author=DOM?.authorNode?.(entry.article)||entry.article.querySelector('[data-testid="User-Name"]');
-    if(!author||location.row.contains(author))return location;
+    const {author}=location;
     const spacing=postControlSpacing(entry,location);
     const visibleChildren=row=>Array.from(row.children).filter(node=>node!==entry.checkHost&&!node.hidden&&getComputedStyle(node).display!=='none'&&node.getBoundingClientRect().width>0&&node.getBoundingClientRect().height>0);
     const spaced=(mount,previous,automaticStart=false)=>{
@@ -1622,11 +1616,24 @@
       // Negative margins only cancel native gap; the final hitbox gap stays positive.
       const after=pixels(baseGap-rowGap-inset-margin(mount.anchor,reversed?'marginInlineEnd':'marginInlineStart'));
       const before=automaticStart?'auto':previous?pixels(beforeGap-rowGap-margin(previous,reversed?'marginInlineStart':'marginInlineEnd')):'0px';
-      return {...mount,inlineStart:reversed?after:before,inlineEnd:reversed?before:after};
+      // The 32px native target can overhang a 16px action strip on both
+      // sides. Preserve its actual center without increasing the flex line.
+      const rowBox=mount.row.getBoundingClientRect();
+      const contentTop=rowBox.top+(parseFloat(css.borderTopWidth)||0)+(parseFloat(css.paddingTop)||0);
+      const contentBottom=rowBox.bottom-(parseFloat(css.borderBottomWidth)||0)-(parseFloat(css.paddingBottom)||0);
+      const top=referenceBox.top-contentTop+(referenceBox.height-location.size)/2;
+      const bottom=Math.min(0,contentBottom-contentTop-top-location.size);
+      const align=mount.slot||top<0||bottom<0;
+      return {...mount,slot:align,top:align?Math.round(top*64)/64:0,bottom:Math.round(bottom*64)/64,
+        inlineStart:reversed?after:before,inlineEnd:reversed?before:after};
     };
     // Detail headers may place Subscribe/Follow before Grok in a roomy action
     // strip. Keep the control directly beside Grok instead of before that strip.
     const nativeChildren=visibleChildren(location.row),anchorIndex=nativeChildren.indexOf(location.anchor);
+    if(location.row.contains(author)){
+      const previous=nativeChildren[anchorIndex-1];
+      return spaced({...location,slot:true},previous,previous?.contains(author));
+    }
     if(anchorIndex>0)return spaced(location,nativeChildren[anchorIndex-1]);
     // Keep X's compact Grok/More group intact. Adding a third flex item inside
     // its fixed-width box can wrap that group and change virtualized row heights.
@@ -1642,17 +1649,12 @@
         if(branchIndex<=0)continue;
         previous=siblings[branchIndex-1];
       }
-      const referenceBox=location.reference.getBoundingClientRect(),rowBox=parent.getBoundingClientRect();
-      const contentTop=rowBox.top+(parseFloat(css.borderTopWidth)||0)+(parseFloat(css.paddingTop)||0);
-      const contentBottom=rowBox.bottom-(parseFloat(css.borderBottomWidth)||0)-(parseFloat(css.paddingBottom)||0);
-      const maxTop=Math.floor(Math.max(0,contentBottom-contentTop-location.size)*64)/64;
-      const top=Math.min(maxTop,Math.round(Math.max(0,referenceBox.top-contentTop+(referenceBox.height-location.size)/2)*64)/64);
-      return spaced({...location,row:parent,anchor:branch,slot:true,top},previous,ownsAuthor);
+      return spaced({...location,row:parent,anchor:branch,slot:true},previous,ownsAuthor);
     }
     return location;
   }
   function syncPostControl(entry) {
-    const custom=triggerMode()==='custom'&&settings.enabled&&!entry.post.isPromoted;
+    const custom=triggerMode()==='custom'&&settings.enabled&&!entry.post.isPromoted&&!inGrokDrawer(entry.article);
     if(!custom){removePostControl(entry);return;}
     const hoverArticle=postShell(entry.article);
     if(entry.hoverArticle!==hoverArticle){
@@ -1661,13 +1663,13 @@
       entry.postHoverListeners=[['pointerenter',enter],['pointermove',enter],['pointerleave',leave]];
       for(const [name,handler] of entry.postHoverListeners)hoverArticle.addEventListener(name,handler);
     }
-    if(!settings.customTriggers.manual){entry.checkHost?.remove();entry.checkHost=null;entry.checkButton=null;return;}
-    const location=postControlMount(entry,postControlLocation(entry));if(!location){entry.checkHost?.remove();return;}
+    const location=settings.customTriggers.manual&&postControlMount(entry,postControlLocation(entry));
+    if(!location){removeCheckButton(entry);return;}
     if(!entry.checkHost){
       const host=node('superx-post-check'),shadow=host.attachShadow({mode:'open'}),css=node('style');
       // The 35:33 symbol looks smaller inside a square icon box. Compensate in
       // paint only, including the progress layer, without growing the hitbox.
-      css.textContent=`:host{display:inline-flex!important;flex:none!important;align-self:var(--sp-align,center)!important;align-items:center;justify-content:center;box-sizing:border-box!important;width:var(--sp-width,var(--sp-size,32px))!important;height:var(--sp-size,32px)!important;min-width:0!important;min-height:0!important;padding:0!important;border:0!important;margin:0!important;margin-inline-start:var(--sp-slot-start,0px)!important;margin-inline-end:var(--sp-slot-end,0px)!important;margin-block-start:var(--sp-slot-top,0px)!important;line-height:0!important;overflow:visible;overflow-anchor:none!important}*{box-sizing:border-box}.post-check{position:relative;display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%;padding:0;border:0;border-radius:50%;background:transparent;color:var(--sp-fg,#71767b);cursor:pointer;overflow:visible;transition:color .2s}.post-check::before{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:var(--sp-halo-width,36px);height:var(--sp-halo-height,36px);border-radius:9999px;background:transparent;pointer-events:none;transition:background-color .2s}.post-check:hover:not(:disabled){color:var(--sp-hover-fg,var(--sp-accent,#1d9bf0))}.post-check:hover:not(:disabled)::before{background:var(--sp-hover-bg,rgba(29,155,240,.1))}.post-check:active:not(:disabled)::before{background:var(--sp-pressed-bg,var(--sp-hover-bg,rgba(29,155,240,.1)))}.post-check:hover:not(:disabled) .symbol{transform:scale(calc(1.05 * var(--sp-hover-scale,1)))}.post-check:hover:not(:disabled) .symbol-progress{transform:translate(-50%,-50%) scale(calc(1.05 * var(--sp-hover-scale,1)))}.post-check[data-hover-countdown]:not(:disabled){color:var(--sp-fg,#71767b);transition:none}.post-check:focus-visible{outline:2px solid var(--sp-accent,#1d9bf0);outline-offset:2px}.post-check:disabled{cursor:default;opacity:.5}.symbol,.symbol-progress{position:relative;display:block;transform:scale(1.05);width:var(--sp-icon,20px);height:var(--sp-icon,20px);background:currentColor;mask:url(${JSON.stringify(symbolURL)}) center/contain no-repeat;-webkit-mask:url(${JSON.stringify(symbolURL)}) center/contain no-repeat}.symbol-progress{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(1.05);background:var(--sp-accent,#1d9bf0);clip-path:inset(0 100% 0 0);opacity:0;pointer-events:none}.post-check[data-hover-countdown] .symbol-progress{opacity:1;animation-duration:var(--sp-hover-duration);animation-delay:var(--sp-hover-delay,0ms);animation-timing-function:linear;animation-fill-mode:both}.post-check[data-hover-countdown="a"] .symbol-progress{animation-name:sp-hover-fill-a}.post-check[data-hover-countdown="b"] .symbol-progress{animation-name:sp-hover-fill-b}@keyframes sp-hover-fill-a{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}@keyframes sp-hover-fill-b{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}@media(prefers-reduced-motion:reduce){.post-check,.post-check::before{transition:none}.post-check[data-hover-countdown] .symbol-progress{animation:none;opacity:0}}`;
+      css.textContent=`:host{display:inline-flex!important;flex:none!important;align-self:var(--sp-align,center)!important;align-items:center;justify-content:center;box-sizing:border-box!important;width:var(--sp-width,var(--sp-size,32px))!important;height:var(--sp-size,32px)!important;min-width:0!important;min-height:0!important;padding:0!important;border:0!important;margin:0!important;margin-inline-start:var(--sp-slot-start,0px)!important;margin-inline-end:var(--sp-slot-end,0px)!important;margin-block:var(--sp-slot-top,0px) var(--sp-slot-bottom,0px)!important;line-height:0!important;overflow:visible;overflow-anchor:none!important}*{box-sizing:border-box}.post-check{position:relative;display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%;padding:0;border:0;border-radius:50%;background:transparent;color:var(--sp-fg,#71767b);cursor:pointer;overflow:visible;transition:color .2s}.post-check::before{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:var(--sp-halo-width,36px);height:var(--sp-halo-height,36px);border-radius:9999px;background:transparent;pointer-events:none;transition:background-color .2s}.post-check:hover:not(:disabled){color:var(--sp-hover-fg,var(--sp-accent,#1d9bf0))}.post-check:hover:not(:disabled)::before{background:var(--sp-hover-bg,rgba(29,155,240,.1))}.post-check:active:not(:disabled)::before{background:var(--sp-pressed-bg,var(--sp-hover-bg,rgba(29,155,240,.1)))}.post-check:hover:not(:disabled) .symbol{transform:scale(calc(1.05 * var(--sp-hover-scale,1)))}.post-check:hover:not(:disabled) .symbol-progress{transform:translate(-50%,-50%) scale(calc(1.05 * var(--sp-hover-scale,1)))}.post-check[data-hover-countdown]:not(:disabled){color:var(--sp-fg,#71767b);transition:none}.post-check:focus-visible{outline:2px solid var(--sp-accent,#1d9bf0);outline-offset:2px}.post-check:disabled{cursor:default;opacity:.5}.symbol,.symbol-progress{position:relative;display:block;transform:scale(1.05);width:var(--sp-icon,20px);height:var(--sp-icon,20px);background:currentColor;mask:url(${JSON.stringify(symbolURL)}) center/contain no-repeat;-webkit-mask:url(${JSON.stringify(symbolURL)}) center/contain no-repeat}.symbol-progress{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(1.05);background:var(--sp-accent,#1d9bf0);clip-path:inset(0 100% 0 0);opacity:0;pointer-events:none}.post-check[data-hover-countdown] .symbol-progress{opacity:1;animation-duration:var(--sp-hover-duration);animation-delay:var(--sp-hover-delay,0ms);animation-timing-function:linear;animation-fill-mode:both}.post-check[data-hover-countdown="a"] .symbol-progress{animation-name:sp-hover-fill-a}.post-check[data-hover-countdown="b"] .symbol-progress{animation-name:sp-hover-fill-b}@keyframes sp-hover-fill-a{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}@keyframes sp-hover-fill-b{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}@media(prefers-reduced-motion:reduce){.post-check,.post-check::before{transition:none}.post-check[data-hover-countdown] .symbol-progress{animation:none;opacity:0}}`;
       const button=node('button','post-check'),mark=node('span','symbol'),progress=node('span','symbol-progress');button.type='button';mark.setAttribute('aria-hidden','true');progress.setAttribute('aria-hidden','true');button.append(mark,progress);shadow.append(css,button);
       for(const name of ['click','pointerdown','keydown'])host.addEventListener(name,event=>event.stopPropagation());
       button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();if(event.isTrusted===true)activatePost(entry,'manual');});
@@ -1675,11 +1677,15 @@
       button.addEventListener('pointerleave',()=>clearHoverChecks(entry,'button-hover'));
       entry.checkHost=host;entry.checkButton=button;
     }
-    const values={'--sp-size':location.size+'px','--sp-width':location.width+'px','--sp-icon':location.icon+'px','--sp-halo-width':location.halo.width+'px','--sp-halo-height':location.halo.height+'px','--sp-fg':location.foreground,'--sp-accent':'#1d9bf0','--sp-hover-fg':location.hoverForeground||'#1d9bf0','--sp-hover-bg':location.hoverBackground||'rgba(29,155,240,.1)','--sp-pressed-bg':location.pressedBackground||'rgba(29,155,240,.1)','--sp-hover-scale':location.modern?'1.1':'1','--sp-slot-start':location.inlineStart||'0px','--sp-slot-end':location.inlineEnd||'0px','--sp-align':location.slot?'flex-start':'center','--sp-slot-top':(location.top||0)+'px'};
+    const values={'--sp-size':location.size+'px','--sp-width':location.width+'px','--sp-icon':location.icon+'px','--sp-halo-width':location.halo.width+'px','--sp-halo-height':location.halo.height+'px','--sp-fg':location.foreground,'--sp-accent':'#1d9bf0','--sp-hover-fg':location.hoverForeground||'#1d9bf0','--sp-hover-bg':location.hoverBackground||'rgba(29,155,240,.1)','--sp-pressed-bg':location.pressedBackground||'rgba(29,155,240,.1)','--sp-hover-scale':location.modern?'1.1':'1','--sp-slot-start':location.inlineStart||'0px','--sp-slot-end':location.inlineEnd||'0px','--sp-align':location.slot?'flex-start':'center','--sp-slot-top':(location.top||0)+'px','--sp-slot-bottom':(location.bottom||0)+'px'};
     for(const [name,value] of Object.entries(values))if(entry.checkHost.style.getPropertyValue(name)!==value)entry.checkHost.style.setProperty(name,value);
     // A newly restored timeline must never see the fallback 32px control before
     // its actual native dimensions. Keep our control out of scroll-anchor selection.
-    if(entry.checkHost.parentElement!==location.row||entry.checkHost.nextElementSibling!==location.anchor){entry.hoverProgressState=undefined;location.row.insertBefore(entry.checkHost,location.anchor);}
+    const remount=entry.checkHost.parentElement!==location.row||entry.checkHost.nextElementSibling!==location.anchor;
+    if(remount||entry.checkReference!==location.reference){
+      clearHoverChecks(entry,'button-hover');entry.hoverProgressState=undefined;entry.checkReference=location.reference;
+    }
+    if(remount)location.row.insertBefore(entry.checkHost,location.anchor);
     const running=['queued','running','retry-wait'].includes(entry.status),label=t(running?'trigger.checkingPost':entry.status==='new'?'trigger.checkPost':'trigger.recheckPost');
     entry.checkButton.title=label;entry.checkButton.setAttribute('aria-label',label);entry.checkButton.setAttribute('aria-busy',String(running));
     entry.checkButton.disabled=running||!usableConnection();
@@ -1779,10 +1785,117 @@
     scheduleDwell(nextDwell);
   }
   function configureHistory(enabled,epoch) {
+    const wasEnabled=historyEnabled;
     const nextEpoch=Number.isSafeInteger(epoch)?epoch:historyEpoch;
     if(nextEpoch!==historyEpoch){historyPending.clear();historyRetryAt=0;}
     historyEnabled=enabled!==false;historyEpoch=nextEpoch;historyLoaded=true;
+    if(historyEnabled&&!wasEnabled)for(const entry of entries.values()){entry.historyPost=null;entry.historySignature='';}
     if(!historyEnabled){historySeen.clear();historyPending.clear();historyRetryAt=0;}
+  }
+  function historyPresentation(scope,value) {
+    const all=selector=>Array.from(scope?.querySelectorAll?.(selector)||[]);
+    const own=element=>{
+      if(!scope||DOM?.owns&&!DOM.owns(element,scope))return false;
+      if(!modernPost(scope))for(let parent=element.parentElement;parent&&parent!==scope;parent=parent.parentElement){
+        if(parent.getAttribute('role')==='link'&&String(parent.tagName).toLowerCase()!=='a')return false;
+      }
+      return true;
+    };
+    const rawUsername=String(value?.username||value?.url?.match(/^https:\/\/(?:x|twitter)\.com\/([A-Za-z0-9_]+)\/status\//)?.[1]||'').replace(/^@/,'');
+    const username=/^[A-Za-z0-9_]{1,15}$/.test(rawUsername)?rawUsername:'';
+    const author=String(value?.author||'').trim();
+    const displayName=author.replace(new RegExp('(?:^|\\s)@'+username+'(?:\\s.*)?$','i'),'').trim()||author;
+    function avatarBranchVisible(link,source=link) {
+      // X deliberately hides the avatar link from accessibility and paints a
+      // background behind an opacity:0 IMG. Check the owned outer branch;
+      // those two native avatar details do not make its metadata unavailable.
+      if(!link.parentElement||!own(link.parentElement))return false;
+      for(let node=source;node;node=node.parentElement){
+        const css=getComputedStyle(node);
+        const transparentImage=node===source&&String(node.tagName).toLowerCase()==='img';
+        if(node.hidden||node.hasAttribute('hidden')||node.hasAttribute('inert')||css.display==='none'||
+          ['hidden','collapse'].includes(css.visibility)||css.contentVisibility==='hidden'||!transparentImage&&Number.parseFloat(css.opacity)===0||
+          node!==link&&!transparentImage&&node.getAttribute('aria-hidden')==='true')return false;
+        if(node===scope)return true;
+      }
+      return false;
+    }
+    function profileAvatarUrl(raw) {
+      try {
+        const url=new URL(raw,location.href);
+        return url.protocol==='https:'&&url.hostname==='pbs.twimg.com'&&!url.port&&!url.username&&!url.password&&
+          /^\/profile_images\//.test(url.pathname)?url.href:'';
+      } catch {return '';}
+    }
+    let avatarUrl='';
+    for(const link of all('a[href]')) {
+      let handle='';
+      try {
+        const url=new URL(link.getAttribute('href'),location.href);
+        if(!/^(?:www\.)?(?:x\.com|twitter\.com)$/i.test(url.hostname))continue;
+        handle=url.pathname.match(/^\/([A-Za-z0-9_]{1,15})\/?$/)?.[1]||'';
+      } catch {continue;}
+      if(!handle||username&&handle.toLowerCase()!==username.toLowerCase()||!avatarBranchVisible(link))continue;
+      avatarUrl=Array.from(link.querySelectorAll('img')).filter(image=>avatarBranchVisible(link,image))
+        .map(image=>profileAvatarUrl(image.currentSrc||image.getAttribute('src'))).find(Boolean)||'';
+      if(!avatarUrl)for(const node of link.querySelectorAll('*')) {
+        if(!avatarBranchVisible(link,node))continue;
+        const background=getComputedStyle(node).backgroundImage||'';
+        const raw=background.match(/^url\(["']?(.*?)["']?\)$/)?.[1];
+        avatarUrl=profileAvatarUrl(raw);if(avatarUrl)break;
+      }
+      if(avatarUrl)break;
+    }
+    if(!avatarUrl)avatarUrl=all('img').filter(own).map(image=>profileAvatarUrl(image.currentSrc||image.getAttribute('src'))).find(Boolean)||'';
+    const media=[],seen=new Map();
+    function appendMedia(raw,alt,video,element) {
+      let url;try{url=new URL(raw,location.href);}catch{return;}
+      if(url.protocol!=='https:'||url.hostname!=='pbs.twimg.com'||!/^\/(?:media|(?:ext_tw_|amplify_|tweet_)?video_thumb)\//.test(url.pathname))return;
+      const type=video||/video_thumb\//.test(url.pathname)?'video':'image';
+      const item={type,previewUrl:url.href,alt:String(alt||'')};
+      const width=element?.naturalWidth||element?.videoWidth,height=element?.naturalHeight||element?.videoHeight;
+      if(width>0&&height>0){item.width=width;item.height=height;}
+      if(type==='video'&&Number.isFinite(element?.duration)&&element.duration>0)item.durationSeconds=element.duration;
+      const previous=seen.get(url.pathname);
+      if(previous!==undefined)media[previous]={...media[previous],...item};
+      else if(media.length<4){seen.set(url.pathname,media.length);media.push(item);}
+    }
+    for(const element of all('img, video'))if(own(element)){
+      const video=String(element.tagName).toLowerCase()==='video';
+      appendMedia(video?element.poster||element.getAttribute('poster'):element.currentSrc||element.getAttribute('src'),video?'':element.getAttribute('alt'),video,element);
+    }
+    if(!media.length)for(const image of value?.images||[])appendMedia(Core.imageInputURL(image.url),image.alt,image.kind==='video-thumbnail');
+    let textTruncated=value?.textTruncated===true;
+    if(scope){
+      textTruncated||=all('[data-testid="tweet-text-show-more-link"]').some(own);
+      textTruncated||=Boolean(DOM?.bodyNodes?.(scope).some(body=>DOM.bodyExpanders(body).length||Number(body.scrollHeight)>Number(body.clientHeight)+1&&Number(body.clientHeight)>0));
+    }
+    return {version:1,displayName,username,avatarUrl,postedAt:value?.timestamp||'',textTruncated,media};
+  }
+  function updateHistorySnapshot(entry,value) {
+    if(!historyEnabled)return;
+    const presentation=historyPresentation(entry.article,value),quote=Array.isArray(value.quotedContext)?value.quotedContext[0]:null;
+    if(quote){
+      const roots=DOM?.quoteRoots?.(entry.article)||[];
+      let scope=roots.find(root=>quote.id?DOM?.postURL?.(root)?.endsWith('/status/'+quote.id):Core.extractPostContext(root)?.text===quote.text);
+      if(!scope&&quote.url){
+        const link=Array.from(entry.article.querySelectorAll('a[href]')).find(anchor=>Core.canonicalPostUrl(anchor.getAttribute('href'))===quote.url);
+        const candidate=link?.closest('[role="link"], article');
+        if(candidate!==entry.article)scope=candidate;
+      }
+      presentation.quotedPost={id:quote.id,url:quote.url,text:quote.text,...historyPresentation(scope,quote)};
+    }
+    const context=Array.from(entry.article.querySelectorAll('[data-testid="socialContext"], [data-slot="social-context"]')).find(node=>!DOM?.owns||DOM.owns(node,entry.article));
+    const socialLabel=context?[context.textContent,context.getAttribute('aria-label')].join(' '):'';
+    if(context&&/(?:reposted|retweeted|转帖|转发|轉推|轉發|リポスト|リツイート|재게시|리트윗|reposte|republicó|repostou|repostet|retweetet|репост|ретвит|रीपोस्ट|रीट्वीट|أعاد(?:ت)? نشر|إعادة نشر)/i.test(socialLabel)){
+      const link=Array.from(context.querySelectorAll('a[href]')).find(anchor=>{
+        try{return /^\/[A-Za-z0-9_]{1,15}\/?$/.test(new URL(anchor.getAttribute('href'),location.href).pathname);}catch{return false;}
+      });
+      if(link)presentation.repostedBy={displayName:link.textContent.trim(),username:new URL(link.getAttribute('href'),location.href).pathname.replace(/^\/|\/$/g,'')};
+    }
+    const snapshot={...value,presentation},signature=JSON.stringify(presentation);
+    if(entry.historySignature&&entry.historySignature!==signature&&entry.post.id===value.id)historySeen.delete(value.id);
+    entry.historyPost=snapshot;entry.historySignature=signature;
   }
   function recordHistory() {
     if(xModalBlocked)return;
@@ -1793,7 +1906,10 @@
     for(const [batchId,batch] of historyPending)if(Date.now()-batch.sentAt>=10000){historyPending.delete(batchId);for(const id of batch.ids)historySeen.delete(id);historyRetryAt=Date.now()+5000;}
     if(Date.now()<historyRetryAt)return;
     const displayed=new Map();
-    for(const article of visible){const entry=entries.get(article);if(entry&&article.isConnected&&nativeEntryCurrent(entry)&&eligibility(article).eligible)displayed.set(entry.post.id,entry.post);}
+    for(const article of visible){const entry=entries.get(article);if(entry&&article.isConnected&&nativeEntryCurrent(entry)&&eligibility(article).eligible){
+      if(!entry.historyPost)updateHistorySnapshot(entry,entry.post);
+      displayed.set(entry.post.id,entry.historyPost||entry.post);
+    }}
     for(const id of historySeen)if(!displayed.has(id))historySeen.delete(id);
     const unseen=[...displayed.values()].filter(item=>!historySeen.has(item.id));
     if(!unseen.length)return;

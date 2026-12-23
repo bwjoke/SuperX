@@ -47,6 +47,60 @@ test('visit validation keeps safe bounded post metadata and drops media URLs, qu
   assert.equal(entry.images,undefined);assert.equal(entry.quotedContext,undefined);assert.equal(entry.apiKey,undefined);assert.equal(entry.prompt,undefined);assert.equal((await f.store.get()).count,1);
 });
 
+test('history presentation retains safe media renditions, authors and one quote without arbitrary remote URLs',async()=>{
+  const f=fixture();
+  await f.store.visit([{...post(100),presentation:{version:1,displayName:'Author name',username:'@author',avatarUrl:'https://pbs.twimg.com/profile_images/123/avatar_normal.jpg',postedAt:'2026-10-20T10:00:00Z',media:[
+    {type:'image',previewUrl:'https://pbs.twimg.com/media/First?format=jpg&name=small&tracking=ignored',width:1200,height:800,alt:'A photo'},
+    {type:'video',previewUrl:'https://pbs.twimg.com/amplify_video_thumb/123/cover?format=jpg&name=orig',durationSeconds:32},
+    {type:'image',previewUrl:'https://evil.test/media/tracker.jpg'},
+    {type:'image',previewUrl:'https://pbs.twimg.com@evil.test/media/tracker.jpg'}
+  ],quotedPost:{...post(101),displayName:'Quoted author',username:'quoted',media:[{type:'image',previewUrl:'https://pbs.twimg.com/media/Quote?format=png&name=large'}],quotedPost:post(999)},repostedBy:{displayName:'Reposter',username:'reposter'},secret:'never-save'}}],0);
+  const presentation=(await f.store.get()).entries[0].presentation;
+  assert.equal(presentation.username,'author');assert.equal(presentation.postedAt,'2026-10-20T10:00:00.000Z');assert.equal(presentation.media.length,2);
+  assert.equal(presentation.media[0].previewUrl,'https://pbs.twimg.com/media/First?format=jpg&name=small');assert.equal(presentation.media[1].durationSeconds,32);
+  assert.equal(presentation.quotedPost.id,'101');assert.equal(presentation.quotedPost.quotedPost,undefined);assert.equal(presentation.repostedBy.username,'reposter');
+  assert.equal(JSON.stringify(f.data).includes('never-save'),false);assert.deepEqual((await f.restart().get()).entries[0].presentation,presentation);
+});
+
+test('incomplete revisits preserve full text, media and quote snapshots while adding later media metadata',async()=>{
+  const f=fixture();
+  await f.store.visit([{...post(100),text:'The complete text of this post',presentation:{displayName:'Full name',username:'author',media:[{type:'video',previewUrl:'https://pbs.twimg.com/ext_tw_video_thumb/123/cover.jpg'}],quotedPost:{...post(101),text:'Complete quoted post text',media:[{previewUrl:'https://pbs.twimg.com/media/Quote?format=jpg&name=small'}]}}}],0);
+  await f.store.visit([{...post(100),text:'The complete',presentation:{textTruncated:true,media:[{type:'video',previewUrl:'https://pbs.twimg.com/ext_tw_video_thumb/123/cover.jpg',durationSeconds:45}],quotedPost:{...post(101),text:'Complete',textTruncated:true}}}],0);
+  let entry=(await f.store.get()).entries[0];
+  assert.equal(entry.text,'The complete text of this post');assert.equal(entry.presentation.textTruncated,false);assert.equal(entry.presentation.displayName,'Full name');
+  assert.equal(entry.presentation.media[0].durationSeconds,45);assert.equal(entry.presentation.quotedPost.text,'Complete quoted post text');assert.equal(entry.presentation.quotedPost.media.length,1);
+  await f.store.visit([post(100)],0);entry=(await f.store.get()).entries[0];assert.equal(entry.presentation.media.length,1);assert.equal(entry.presentation.quotedPost.id,'101');
+});
+
+test('partial media updates retain descriptive text and the higher-quality coherent rendition',async()=>{
+  const f=fixture();
+  const visit=media=>f.store.visit([{...post(100),presentation:{media}}],0);
+  await visit([{type:'image',previewUrl:'https://pbs.twimg.com/media/Picture?format=jpg&name=large',alt:'A detailed mountain scene',width:1600,height:900}]);
+  await visit([{type:'image',previewUrl:'https://pbs.twimg.com/media/Picture?format=jpg&name=small',width:680,height:383}]);
+  let image=(await f.store.get()).entries[0].presentation.media[0];
+  assert.equal(image.previewUrl,'https://pbs.twimg.com/media/Picture?format=jpg&name=large');assert.equal(image.alt,'A detailed mountain scene');assert.equal(image.width,1600);assert.equal(image.height,900);
+  await visit([{type:'image',previewUrl:'https://pbs.twimg.com/media/Picture?format=jpg&name=orig'}]);
+  image=(await f.store.get()).entries[0].presentation.media[0];
+  assert.equal(image.previewUrl,'https://pbs.twimg.com/media/Picture?format=jpg&name=orig');assert.equal(image.alt,'A detailed mountain scene');assert.equal(image.width,undefined);assert.equal(image.height,undefined);
+  await visit([{type:'image',previewUrl:'https://pbs.twimg.com/media/Picture?format=jpg&name=orig',width:3200,height:1800}]);
+  await visit([{type:'image',previewUrl:'https://pbs.twimg.com/media/Picture?format=jpg&name=orig'}]);
+  image=(await f.store.get()).entries[0].presentation.media[0];
+  assert.equal(image.width,3200);assert.equal(image.height,1800);assert.equal(image.alt,'A detailed mountain scene');
+});
+
+test('unidentified quotations merge only when both author and exact text match',async()=>{
+  const f=fixture();
+  const visit=quotedPost=>f.store.visit([{...post(100),presentation:{quotedPost}}],0);
+  await visit({username:'first',text:'The first quotation',media:[{previewUrl:'https://pbs.twimg.com/media/First?format=jpg&name=large'}]});
+  await visit({username:'second',text:'A different quotation',media:[{previewUrl:'https://pbs.twimg.com/media/Second?format=jpg&name=large'}]});
+  let quote=(await f.store.get()).entries[0].presentation.quotedPost;
+  assert.equal(quote.text,'A different quotation');assert.equal(quote.media.length,1);assert.match(quote.media[0].previewUrl,/\/Second\?/);
+  await visit({username:'second',text:'A different quotation'});
+  quote=(await f.store.get()).entries[0].presentation.quotedPost;assert.equal(quote.media.length,1);
+  await visit({username:'second',text:'Another text from the same author'});
+  quote=(await f.store.get()).entries[0].presentation.quotedPost;assert.equal(quote.media.length,0);
+});
+
 test('completed analysis, verification metadata and comments attach only to an existing visit',async()=>{
   const f=fixture();assert.equal(await f.store.capture('100'),null);await f.store.analysis(null,{text:'Unvisited answer'});assert.equal((await f.store.get()).count,0);
   await f.store.visit([post(100)],0);const ticket=await f.store.capture('100');

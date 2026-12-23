@@ -2,13 +2,13 @@
 
 **读懂 X，边刷边核查。**
 
-[下载 1.1.6](https://github.com/bwjoke/SuperX/releases/download/v1.1.6/SuperX.zip) · [Chrome 商店](https://chromewebstore.google.com/detail/superx/clcflilaihhnnglfamdblhopokpnlioo) · [更新说明](https://github.com/bwjoke/SuperX/releases/tag/v1.1.6) · [官网](https://superx.vip/) · [支持](https://github.com/bwjoke/SuperX/issues) · [English](README.md) · [隐私说明](PRIVACY.md)
+[GitHub 下载 1.1.7](https://github.com/bwjoke/SuperX/releases/download/v1.1.7/SuperX.zip) · [Chrome 商店 1.1.7](https://chromewebstore.google.com/detail/superx/clcflilaihhnnglfamdblhopokpnlioo) · [更新日志](CHANGELOG.md) · [官网](https://superx.vip/) · [支持](https://github.com/bwjoke/SuperX/issues) · [English](README.md) · [隐私说明](PRIVACY.md)
 
 SuperX 是 Chrome / Edge 扩展，通过 Grok 订阅登录、自己的 API Key 或官方本机 Grok Build 连接，核查 X 帖子中的事实主张。回答流式显示在紧贴信息流的完整右栏，跟随 X 的主题和字体，保留原帖布局。
 
-**[1.1.6 已在 GitHub Stable/Latest 发布](https://github.com/bwjoke/SuperX/releases/tag/v1.1.6)。** 修复从帖子详情返回时的时间线抖动，并改善帖子按钮的对齐和间距。Chrome 商店 1.1.6 尚未提交；上次核验的商店公开版本为 1.1.5。
+**[Chrome 应用商店已上架 SuperX 1.1.7](https://chromewebstore.google.com/detail/superx/clcflilaihhnnglfamdblhopokpnlioo)。** 浏览历史支持查看图片、视频封面和引用帖。新版 X 将 Grok 移到底部后，SuperX 按钮仍在帖子右上角。
 
-[1.1.6 发布记录](docs/RELEASE_1.1.6.md)说明本次变更和验收范围；[1.1.0 记录](docs/RELEASE_1.1.0.md)保留此前的商店包比对。
+[GitHub 稳定版 1.1.7](https://github.com/bwjoke/SuperX/releases/tag/v1.1.7) 提供手动安装包和源码。查看[发布记录](docs/RELEASE_1.1.7.md)了解商店包比对结果。
 
 浏览时，SuperX 直接调查事实主张、相关细节和证据，不先复述一遍原帖。核查自己的发帖或回复时，点击 Post／Reply 旁的圆形 **SuperX** 按钮，回答在编辑框下显示并跟随草稿语言。可以输入文字、添加支持的图片，也支持只有图片的草稿；空草稿时按钮禁用。SuperX 不会发布草稿。
 
@@ -26,23 +26,23 @@ SuperX 是 Chrome / Edge 扩展，通过 Grok 订阅登录、自己的 API Key �
 
 | 入口 | 用途 | 当前状态 |
 | --- | --- | --- |
-| [GitHub 稳定版 1.1.6](https://github.com/bwjoke/SuperX/releases/tag/v1.1.6) · [下载 ZIP](https://github.com/bwjoke/SuperX/releases/download/v1.1.6/SuperX.zip) | 当前版本，手动安装与更新 | Stable/Latest |
+| [GitHub 稳定版 1.1.7](https://github.com/bwjoke/SuperX/releases/tag/v1.1.7) · [下载 ZIP](https://github.com/bwjoke/SuperX/releases/download/v1.1.7/SuperX.zip) | 当前版本，手动安装与更新 | Stable/Latest |
 | [1.1.0 历史版本](https://github.com/bwjoke/SuperX/releases/tag/v1.1.0) | 此前稳定版本 | 原文件保留 |
 | [1.0.0 历史版本](https://github.com/bwjoke/SuperX/releases/tag/v1.0.0) | 早期帖子／草稿／图片核查里程碑 | 历史归档，原文件保留 |
-| [Chrome 商店](https://chromewebstore.google.com/detail/superx/clcflilaihhnnglfamdblhopokpnlioo) | 商店安装与 Chrome 自动更新 | 1.1.5；2026 年 10 月 28 日已核验公开页面和文件包 |
+| [Chrome 商店](https://chromewebstore.google.com/detail/superx/clcflilaihhnnglfamdblhopokpnlioo) | 商店安装与 Chrome 自动更新 | 1.1.7 · 2026 年 12 月 23 日已核验商店页面和安装包 |
 | [0.9.13 Preview 归档](https://github.com/bwjoke/SuperX/releases/tag/v0.9.13) | 早期草稿核查预览版，原样保留 | 历史预览版 |
 | [0.7.26 历史版本](https://github.com/bwjoke/SuperX/releases/tag/v0.7.26) | 含解释功能的旧版，原样保留 | 历史归档 |
 | [所有 GitHub Releases](https://github.com/bwjoke/SuperX/releases) | 各版本安装包、源码及校验值 | 已开放 |
-| [最新稳定版 ZIP](https://github.com/bwjoke/SuperX/releases/latest/download/SuperX.zip) | GitHub 当前稳定版本的安装包 | 1.1.6 |
+| [最新稳定版 ZIP](https://github.com/bwjoke/SuperX/releases/latest/download/SuperX.zip) | GitHub 当前稳定版本的安装包 | 1.1.7 |
 | [GitHub Issues](https://github.com/bwjoke/SuperX/issues) | 两个渠道共用的报错、需求与支持入口 | 已开放 |
 
-[SuperX.vip](https://superx.vip/) 是官网；[bwjoke/SuperX](https://github.com/bwjoke/SuperX) 是代码、更新说明和支持的项目主页。GitHub 稳定版为 1.1.6，Chrome 商店上次核验的公开版本为 1.1.5；历史标签、附件与校验值保持不变。见[发布渠道说明](docs/RELEASE_CHANNELS.md)。
+访问[官网](https://superx.vip/)了解产品，前往 [GitHub](https://github.com/bwjoke/SuperX) 获取源码、下载和支持。各版本及更新方式见[发布渠道说明](docs/RELEASE_CHANNELS.md)。
 
 [验收记录](docs/RELEASE_CHECKLIST.md)区分自动化检查、隔离浏览器测试与实装浏览器／真实服务测试。新图片传输检查不等于所有连接均通过真实模型理解验收。Edge／macOS 实装、新的真实 API Key／本机 Build 草稿调用，以及 OAuth 重启／到期场景仍以记录中的范围为准。Stable 标签和商店上架都不会扩大这些证据。
 
 ## 功能
 
-**1.1.6 更新：**修复从帖子详情返回时的时间线抖动，统一新旧 X 页面上 SuperX 按钮的对齐和间距，包括带“订阅／关注”按钮的详情页。
+**1.1.7 的浏览历史**支持搜索引用正文、转帖人和图片描述。点击图片可放大和切换，点击视频封面可前往 X 原帖播放。
 
 弹窗和 Settings 共用「全自动／自定义／暂停」三选一。自定义可组合帖子右上角 SuperX 按钮、鼠标悬停按钮或帖子、详情页主帖及评论自动核查。默认开启按钮、两种悬停各 1 秒和详情页主帖，评论自动默认关闭，已有选择保留。已有缓存在各模式下直接显示，不发起模型请求。悬停只触发尚未核查的帖子，明确点击才重新核查；切换模式保留已开始的回答。
 
@@ -68,7 +68,7 @@ AI 功能需要配置一种连接；本机浏览历史不依赖连接。订阅 O
 
 需要桌面版 Chrome 或 Chromium 版 Edge 120 及以上，以及所选模型／工具的使用权限。API Key 和 OAuth 均仅需浏览器；可选本机模式提供 Windows PowerShell 和 macOS 终端引导。OAuth 已在 Windows Chrome 实装测试；macOS、其他浏览器及本机 CLI 仍需各自验收。自动化测试不等于实机通过。
 
-从 Chrome 商店安装 1.1.5，由 Chrome 自动管理更新：
+**Chrome 商店安装与自动更新**
 
 1. 打开 [Chrome 商店中的 SuperX](https://chromewebstore.google.com/detail/superx/clcflilaihhnnglfamdblhopokpnlioo)，点击「添加至 Chrome」。
 2. 打开「设置 → 连接」。新安装默认选择「订阅登录 · The X Subscription」：点击「登录 Grok」，在官方页核对短码并授权。也可改为「Grok API Key」或「本机 Grok Build · CLI / ACP」。三种来源分别默认 **Grok 4.3／关闭推理**。保存设置、启用 SuperX，再打开 X。
@@ -76,10 +76,10 @@ AI 功能需要配置一种连接；本机浏览历史不依赖连接。订阅 O
 
 使用 Edge 或从 GitHub 手动安装时：
 
-1. 下载 [**1.1.6 稳定版安装 ZIP**](https://github.com/bwjoke/SuperX/releases/download/v1.1.6/SuperX.zip) 并解压，或在 [Releases](https://github.com/bwjoke/SuperX/releases) 中选择其他预览／稳定版本。附加的 `SuperX-<版本>.zip` 和 `SuperX.zip` 内容完全相同。也可下载源码，使用其中的 `extension/` 文件夹。
+1. 下载 [**1.1.7 稳定版安装 ZIP**](https://github.com/bwjoke/SuperX/releases/download/v1.1.7/SuperX.zip) 并解压，或在 [Releases](https://github.com/bwjoke/SuperX/releases) 中选择其他预览／稳定版本。附加的 `SuperX-<版本>.zip` 和 `SuperX.zip` 内容完全相同。也可下载源码，使用其中的 `extension/` 文件夹。
 2. 打开 `chrome://extensions` 或 `edge://extensions`，开启「开发者模式」。
 3. 点击「加载已解压的扩展程序」，选择包含 `manifest.json` 的文件夹。
-4. 在 SuperX 设置中配置该版本支持的连接，保存、启用 SuperX 并刷新 X。1.1.6 支持订阅登录、API Key 和 CLI／ACP；归档的旧版本可能提供较少连接方式。
+4. 在 SuperX 设置中配置该版本支持的连接，保存、启用 SuperX 并刷新 X。1.1.7 支持订阅登录、API Key 和 CLI／ACP；归档的旧版本可能提供较少连接方式。
 
 手动安装版升级时，将新版文件覆盖到实际加载的目录，重新加载扩展，再刷新 X。请把该目录放在固定位置。GitHub 自动生成的源码压缩包与 Release 附加的扩展安装包不同。
 
@@ -143,7 +143,9 @@ X 发帖／回复弹窗、放大媒体及全屏内容优先显示：SuperX 的�
 
 可从右栏顶部、扩展弹窗或设置打开「浏览历史」。SuperX 和历史记录启用时，支持页面上实际可见的帖子立即记录，无需停留或填写 API Key。历史记录默认开启，同一帖子重复浏览会合并并移到最前，按最后浏览时间保留 24 小时。
 
-历史在受限的 `chrome.storage.local` 中保存当前显示的帖子正文、作者、URL、语言、浏览时间，以及已有回答、出处、Token／模型信息和评论草稿。重启浏览器仍可查看，不加密、不使用浏览器同步，最多 1,000 条、约 6 MB；达到容量上限时，较旧条目可能提前移除。它不保存完整帖子存档或图片文件。打开历史、搜索或展开已有回答不会调用 API，也不会预加载远程图片；点击原帖或出处会访问相应网站。
+浏览历史在受限的 `chrome.storage.local` 中保存已显示的帖子正文、作者、链接、语言、浏览时间、引用、转帖信息和媒体链接，也可保存已有回答、出处、Token 用量、模型信息和评论草稿。历史仅保存在本机，未加密，重启后仍可查看。最多保留 1,000 条、约 6 MB，达到上限时会提前移除较旧条目。
+
+查看历史、搜索和展开已有回答不会调用模型。历史只保存媒体链接，浏览器按需向 X 图片 CDN 加载头像、图片和视频封面，不发送来源页地址。点击视频封面可前往原帖播放，点击原帖或出处链接会访问相应网站。
 
 可以搜索帖子、作者和已有回答，删除单条记录或「清空历史」。关闭「保存浏览历史」停止新增记录和回答更新，已有记录保留至到期。到期条目不再显示；后台启动、历史读写及每小时后台清理时移除过期数据。浏览器未运行、调度延迟或存储错误可能延迟实际清理，不保证精确时点删除。
 

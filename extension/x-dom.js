@@ -16,6 +16,7 @@
   const all = (scope, selector) => Array.from(scope?.querySelectorAll?.(selector) || []);
   const classes = node => attr(node, 'class').split(/\s+/);
   const hasClass = (node, name) => classes(node).includes(name);
+  const grokDrawer = node => /^(?:GrokDrawer|grokDrawer)$/.test(attr(node, 'data-testid'));
   const documentFor = node => node?.nodeType === 9 ? node : node?.ownerDocument;
   const contains = (scope, node) => {
     for (let current = node; current; current = current.parentElement) if (current === scope) return true;
@@ -63,7 +64,7 @@
     let articles = 0;
     for (let current = node; current; current = current.parentElement) {
       if (current === scope) return true;
-      if (quoteBoundary(current)) return false;
+      if (quoteBoundary(current) || grokDrawer(current)) return false;
       if (tag(current) === 'form' || tag(current) === 'textarea' || attr(current, 'contenteditable') === 'true' ||
           current.hasAttribute?.('data-media-upload-dropzone') || /^(?:superx-|grok-first-)/.test(tag(current))) return false;
       if (tag(current) === 'article' && ++articles > (tag(scope) === 'article' ? 0 : 1)) return false;
@@ -102,9 +103,17 @@
   }
 
   function authorNode(scope) {
-    const legacy = all(scope, '[data-testid="User-Name"]').find(node => owns(node, scope));
+    const legacy = all(scope, '[data-testid="User-Name"]').find(node => {
+      if (!owns(node, scope)) return false;
+      // Older quote cards may only have a link wrapper, with no quote test ID.
+      for (let parent = node.parentElement; parent && parent !== scope; parent = parent.parentElement) {
+        if (tag(parent) !== 'a' && attr(parent, 'role') === 'link') return false;
+      }
+      return true;
+    });
     if (legacy) return legacy;
-    const groups = all(scope, 'div, header, span').filter(node => owns(node, scope) && hasClass(node, 'x-middot-group'));
+    if (attr(scope, 'data-testid') === 'tweet') return null;
+    const groups = all(scope, 'div, header, span').filter(node => hasClass(node, 'x-middot-group') && owns(node, scope));
     const grouped = groups.find(group => all(group, 'a[href]').some(anchor => profileHandle(attr(anchor, 'href'))));
     if (grouped) return grouped;
     const bodies = bodyNodes(scope), candidates = new Map();
@@ -115,9 +124,13 @@
       candidates.get(handle).push(anchor);
     }
     const url = postURL(scope), expected = url && !url.includes('/i/web/status/') ? url.split('/')[3] : '';
-    const anchors = expected && candidates.has(expected) ? candidates.get(expected) :
+    const profileLinks = expected && candidates.has(expected) ? candidates.get(expected) :
       [...candidates.values()].sort((a, b) => b.length - a.length).find(items => items.length > 1);
-    if (anchors?.length) {
+    if (profileLinks?.length) {
+      // The avatar can sit outside the header, or beside the action strip.
+      // In that case its common ancestor with the names includes the menu.
+      const names = profileLinks.filter(anchor => anchor.textContent?.trim());
+      const anchors = names.length > 1 ? names : profileLinks;
       let common = anchors[0];
       while (common && !anchors.every(anchor => contains(common, anchor))) common = common.parentElement;
       if (common && common !== scope && !bodies.some(body => contains(common, body))) return common;
@@ -140,6 +153,9 @@
       if (attr(current, 'data-slot') === 'embedded-tweet-frame' || attr(current, 'data-href') || attr(current, 'id').startsWith('urt:')) return true;
       if (tag(current) === 'main') break;
     }
+    // Media-only conversation roots can lack both text and URT markers.
+    // postURL still requires the article's own permalink and checks the route.
+    if (tag(node) === 'article' && shell(node) !== node) return true;
     return bodyNodes(node).some(modernBody) || all(node, '[id]').some(item => attr(item, 'id').startsWith('urt:'));
   }
 
@@ -195,7 +211,7 @@
     return all(scope, 'article').filter(article => {
       if (!visible(article) || inDialog(article)) return false;
       for (let current = article.parentElement; current; current = current.parentElement) {
-        if (quoteBoundary(current) || ['article', 'form'].includes(tag(current)) || current.hasAttribute?.('data-media-upload-dropzone') || /^superx-|^grok-first-/.test(tag(current))) return false;
+        if (quoteBoundary(current) || grokDrawer(current) || ['article', 'form'].includes(tag(current)) || current.hasAttribute?.('data-media-upload-dropzone') || /^superx-|^grok-first-/.test(tag(current))) return false;
       }
       return attr(article, 'data-testid') === 'tweet' || modernPageAllowed(article) && isModern(article) && Boolean(postURL(article));
     });
@@ -257,6 +273,7 @@
 
   function isEditor(editor) {
     if (!editor || !visible(editor)) return false;
+    for (let current = editor.parentElement; current; current = current.parentElement) if (grokDrawer(current)) return false;
     if (/^tweetTextarea_/.test(attr(editor, 'data-testid'))) return true;
     if (tag(editor) !== 'textarea' || !formAncestor(editor)) return false;
     if (!modernPageAllowed(editor)) return false;
@@ -271,52 +288,58 @@
 
   function form(editor) { return isEditor(editor) ? formAncestor(editor) : null; }
 
-  function controls(article) {
-    if (!article) return null;
-    const own = node => owns(node, article);
-    const iconOwned = node => {
-      let svg = node;
-      while (svg && svg !== article && tag(svg) !== 'svg') svg = svg.parentElement;
-      if (!svg || svg === article) return own(node);
-      // X hides decorative SVGs from accessibility, while the containing
-      // native button remains visible and interactive. Do not treat that as
-      // a hidden button, but still reject actual hidden/inert icon branches.
-      const css = styleFor(svg);
-      if (svg.hasAttribute?.('hidden') || svg.hasAttribute?.('inert') || css.display === 'none' ||
-          ['hidden', 'collapse'].includes(css.visibility) || css.contentVisibility === 'hidden') return false;
-      return own(svg.parentElement);
-    };
-    const legacyMore = all(article, '[data-testid="caret"]').find(own);
-    const uses = all(article, 'use').filter(iconOwned);
-    const moreIcon = all(article, '[data-icon="icon-more-dots-hor"]').find(iconOwned) || uses.find(node => /(?:^|[#/])icon-more-dots-hor$/.test(attr(node, 'href') || attr(node, 'xlink:href')));
-    const grokIcon = all(article, '[data-icon="icon-logo-grok"]').find(iconOwned) ||
-      uses.find(node => /(?:^|[#/])icon-logo-grok$/.test(attr(node, 'href') || attr(node, 'xlink:href')));
-    const fromIcon = icon => {
-      let fallback = null;
-      for (let current = icon?.parentElement; current && current !== article; current = current.parentElement) {
-        if (tag(current) === 'button' || attr(current, 'role') === 'button' || current.hasAttribute?.('tabindex')) return current;
-        if (!fallback && tag(current) !== 'svg' && tag(current) !== 'g') fallback = current;
-      }
-      return fallback;
-    };
-    const more = legacyMore || fromIcon(moreIcon);
-    const grok = all(article, 'button, [role="button"], [data-testid="grok"]').find(node => own(node) &&
-      /grok/i.test([attr(node, 'data-testid'), attr(node, 'aria-label'), attr(node, 'title')].join(' '))) || fromIcon(grokIcon);
-    const reference = grok || more;
-    if (!reference) return null;
-    const author = authorNode(article);
-    let header = reference.parentElement;
-    while (header && header !== article) {
-      if (author && contains(header, author)) return null;
-      const css = styleFor(header);
-      if ((css.display === 'flex' && css.flexDirection !== 'column' || hasClass(header, 'flex') && !hasClass(header, 'flex-col')) && header.children?.length > 1) break;
-      if (!header.parentElement || header.parentElement === article || author && contains(header.parentElement, author)) break;
-      header = header.parentElement;
+  function controlKind(button) {
+    const testId = attr(button, 'data-testid');
+    if (testId === 'caret') return 'more';
+    if (/^grok(?:$|[-_]|Button)/i.test(testId)) return 'grok';
+    if (/(?:^|[-_])(?:un)?(?:follow|subscribe)$/i.test(testId)) return '';
+    // X hides SVGs from accessibility. Only inspect icons inside an actual
+    // control, never an inline Grok translation badge or its wrapping span.
+    for (const iconNode of all(button, 'svg, [data-icon]')) {
+      const css = styleFor(iconNode);
+      if (iconNode.hasAttribute?.('hidden') || iconNode.hasAttribute?.('inert') || css.display === 'none' ||
+          ['hidden', 'collapse'].includes(css.visibility) || css.contentVisibility === 'hidden' || !visible(iconNode.parentElement, button)) continue;
+      const icons = [attr(iconNode, 'data-icon'), ...all(iconNode, 'use').map(use => attr(use, 'href') || attr(use, 'xlink:href'))];
+      if (icons.some(icon => /(?:^|[#/])icon-more-dots-hor$/.test(icon))) return 'more';
+      if (icons.some(icon => /(?:^|[#/])icon-logo-grok$/.test(icon))) return 'grok';
     }
-    if (!header || header === article) return null;
-    let anchor = reference;
-    while (anchor.parentElement && anchor.parentElement !== header) anchor = anchor.parentElement;
-    return {anchor, reference, header, peer:grok ? more : null};
+    if (button.textContent?.trim()) return '';
+    return [attr(button, 'aria-label'), attr(button, 'title')].some(label => /(?:^|[^@\w])grok\b/i.test(label)) ? 'grok' : '';
+  }
+
+  function controls(article, usable = () => true) {
+    // The same conversation can have header Grok on the main post and
+    // engagement-row Grok on replies. Search outwards from this author only.
+    const author = authorNode(article);
+    if (!author) return null;
+    for (let branch = author, row = branch.parentElement; row && row !== article; branch = row, row = row.parentElement) {
+      if (all(row, 'article, form, video, [data-testid="tweetText"], [data-engagement-action="reply"], [data-engagement-action="like"], [data-engagement-action="retweet"], [data-testid="reply"], [data-testid="like"], [data-testid="retweet"], ' + quoteSelector).length ||
+          all(row, '[dir="auto"]').some(node => !contains(author, node) && modernBody(node))) break;
+      // A stacked name/handle wrapper can itself be a child of the header.
+      if (hasClass(row, 'flex-col') || styleFor(row).flexDirection?.startsWith('column')) continue;
+      let grok, more;
+      for (const node of all(row, 'button, [role="button"], [data-testid="grok"], [data-testid="caret"], [data-slot="xds-menu-trigger"][tabindex], [data-slot="xds-button"][tabindex]')) {
+        if (contains(branch, node) || hasClass(node, 'x-engagement-button') || !owns(node, row)) continue;
+        let parent = node.parentElement;
+        while (parent !== row && attr(parent, 'role') !== 'link' && tag(parent) !== 'a') parent = parent.parentElement;
+        if (parent !== row) continue;
+        const kind = controlKind(node);
+        if (!kind || !usable(node)) continue;
+        if (kind === 'grok') grok ||= node;
+        else more ||= node;
+      }
+      const reference = grok || more;
+      if (!reference) continue;
+      let anchor = reference;
+      while (anchor.parentElement !== row) {
+        const group = anchor.parentElement;
+        if (Array.from(group.children).some(child => child !== anchor && tag(child) !== 'superx-post-check') ||
+            group.parentElement === row) break;
+        anchor = group;
+      }
+      return {author, anchor, reference, header:anchor.parentElement, peer:grok ? more : null, isMore:!grok};
+    }
+    return null;
   }
 
   return Object.freeze({editorSelector, isEditor, form, primary, sidebar, articles, isModern, shell, row,
