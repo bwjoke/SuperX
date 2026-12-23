@@ -2,12 +2,14 @@
 
 This checklist separates reproducible checks from manual browser and service checks. A passing mock test suite is not evidence that a particular X account, browser installation, or paid API request works.
 
-## 1.1.7 store verification — 2026-12-23
+## 1.1.7 release — 2026-12-23
 
 - [x] Preserve the 52-file upload ZIP and confirm the public listing shows 1.1.7.
 - [x] Compare the Google-delivered CRX to the original ZIP. All 51 non-manifest files match. See the [publication record](RELEASE_1.1.7.md).
 - [x] Check the history media disclosure in the bundled privacy page and the local website copy.
-- [ ] Verify the deployed privacy page describes the on-demand X CDN requests.
+- [x] Verify both language versions of the [live privacy page](https://superx.vip/privacy/) describe the on-demand X CDN requests.
+- [x] Validate the exported source, reproduce all seven files and pass [three-platform CI](https://github.com/bwjoke/SuperX/actions/runs/51260609950) and the [release build](https://github.com/bwjoke/SuperX/actions/runs/51260609569).
+- [x] Publish [v1.1.7](https://github.com/bwjoke/SuperX/releases/tag/v1.1.7) as Stable/Latest, verify all seven public downloads and compare the Latest ZIP with the store upload.
 
 ## 1.1.6 release — 2026-10-31
 

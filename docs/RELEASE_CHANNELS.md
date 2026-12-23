@@ -104,7 +104,7 @@ Version [1.0.0](https://github.com/bwjoke/SuperX/releases/tag/v1.0.0) remains an
 
 The [Chrome Web Store](https://chromewebstore.google.com/detail/superx/clcflilaihhnnglfamdblhopokpnlioo) offers **SuperX 1.1.7**. The maintainer confirmed publication. The English listing showed an update date of December 16, 2026. The December 23 [package comparison](RELEASE_1.1.7.md) matched all 51 non-manifest files in the upload ZIP. Google added its update URL and verification metadata.
 
-The [public privacy page](https://superx.vip/privacy/) is deployed separately. The [1.1.7 policy](../PRIVACY.md) covers on-demand image requests to X’s CDN, local history storage and the handling of saved answers.
+The English and Chinese [public privacy page](https://superx.vip/privacy/) was updated and verified on December 23, 2026. The [1.1.7 policy](../PRIVACY.md) covers on-demand image requests to X’s CDN, local history storage and the handling of saved answers.
 
 See [the acceptance record](RELEASE_CHECKLIST.md) for exact automated, isolated-browser and live test scope. Earlier Windows Chrome reply/quote checks and image transport fixtures do not establish every provider's live image interpretation, installed Edge/macOS behavior or the remaining OAuth restart/expiry scenarios.
 
